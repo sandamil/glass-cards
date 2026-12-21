@@ -16,6 +16,12 @@ This example is a **generic** Glass Cards dashboard configuration for planning/a
 - `examples/casa-synthetic.yaml` — main dashboard.
 - `examples/casa-synthetic-popups.yaml` — pop-ups (tablet/mobile views).
 
+## Import / navigation
+- Create/import the popups YAML as a dashboard (example url_path: `glass-demo-synthetic-popups`) so `overlay_source.dashboard` resolves.
+- The main example points `overlay_source` to `dashboard: glass-demo-synthetic-popups`, `view: tablet`.
+- Open popups by hash navigation (`#climate`, `#energy`, `#cameras`, `#media`, `#security`) from a dock/button/action or by URL hash. The popup cards are loaded via `overlay_source`.
+- Mobile adaptation: popup file includes a `mobile` view with the same hashes; adapt overlay/view selection to your device/layout strategy as needed.
+
 ## Dependencies
 - Glass Cards (this repo).
 - Optional: `apexcharts-card` for `custom:glass-chart` (energy chart example).

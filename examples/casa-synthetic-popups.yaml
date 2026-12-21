@@ -102,13 +102,18 @@ views:
                     hours: 24
                     color: "#FFD60A"
                   - type: custom:glass-chart
-                    name: Energy
-                    hours_to_show: 24
-                    series:
-                      - entity: sensor.house_energy_hourly
-                        name: Consumption
-                      - entity: sensor.solar_energy_hourly
-                        name: Solar
+                    height: 220
+                    color: "#FF9F0A"
+                    card:
+                      type: custom:apexcharts-card
+                      graph_span: 24h
+                      series:
+                        - entity: sensor.house_energy_hourly
+                          name: Consumption
+                          type: column
+                        - entity: sensor.solar_energy_hourly
+                          name: Solar
+                          type: column
       - type: grid
         cards:
           - type: custom:glass-popup
