@@ -92,6 +92,7 @@ YAML is there for when you want to copy, share or fine-tune.
 
 ## Guides
 
+- [Synthetic home example](synthetic-home-example.md) – generic config adapted to common HA domains (no real IDs)
 - [Recipes](recipes.md) – a wall tablet, a phone dashboard, energy charts, a quiet night look
 - [A picture of your device](device-pictures.md) – a cut-out picture for a tile or an appliance: free tools, an AI prompt, where to put it
 - [Blinds that follow the sun](automation-cards.md) – the automation cards, with the helpers and the automation behind them
