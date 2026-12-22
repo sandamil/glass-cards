@@ -3915,4 +3915,18 @@ export const es: Dict = {
   "Gas today": "Gas de hoy",
   "Cost = variable (kWh*price) + daily fixed + monthly fee (from HA sensors). No pump/flow/supply-return data.": "Coste = variable (kWh × precio) + fijo diario + cuota mensual (según sensores de HA). Sin datos de bomba, caudal, impulsión ni retorno.",
   "Gas": "Gas",
+
+  "Locations": "Ubicaciones",
+  "LIVE LOCATIONS": "UBICACIONES EN DIRECTO",
+  "People location map": "Mapa de ubicación de personas",
+  "people": "personas",
+  "People": "Personas",
+  "No location": "Sin ubicación",
+  "Location may be outdated": "La ubicación puede estar desactualizada",
+  "Time unavailable": "Hora no disponible",
+  "Just updated": "Actualizado ahora",
+  "Updated {n} min ago": "Actualizado hace {n} min",
+  "Updated {n} h ago": "Actualizado hace {n} h",
+  "Updated {n} d ago": "Actualizado hace {n} d",
+  "Map could not be loaded": "No se pudo cargar el mapa",
 };
