@@ -342,17 +342,17 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
     const status = !located ? tr("No location")
       : !person.fresh ? tr("Location may be outdated")
       : person.label;
-    return html\`<button class="person-card \${selected ? "active" : ""} \${!located ? "no-location" : ""}" @click=\${() => this._select(index, true)}>
+    return html`<button class="person-card ${selected ? "active" : ""} ${!located ? "no-location" : ""}" @click=${() => this._select(index, true)}>
       <span class="card-avatar">
-        \${person.picture ? html\`<img src=\${person.picture} alt="" loading="lazy" />\` : html\`<span>\${person.name.slice(0, 1).toUpperCase()}</span>\`}
-        <i class="presence-dot \${person.fresh && located ? "fresh" : ""}"></i>
+        ${person.picture ? html`<img src=${person.picture} alt="" loading="lazy" />` : html`<span>${person.name.slice(0, 1).toUpperCase()}</span>`}
+        <i class="presence-dot ${person.fresh && located ? "fresh" : ""}"></i>
       </span>
       <span class="card-copy">
-        <b>\${person.name}</b>
-        <small>\${status}</small>
-        <small class="updated">\${this._age(person)}</small>
+        <b>${person.name}</b>
+        <small>${status}</small>
+        <small class="updated">${this._age(person)}</small>
       </span>
-    </button>\`;
+    </button>`;
   }
 
   protected override render() {
@@ -360,28 +360,28 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
     const people = this._people();
     if (this._selected >= people.length) this._selected = 0;
     const title = this._config.title ?? tr("Locations");
-    return html\`
-      <style>\${mapLibreCss}</style>
-      <section class="locator" style="--locator-height:\${Math.max(300, this._config.height ?? 560)}px">
-        <div class="map" role="application" aria-label=\${tr("People location map")}></div>
+    return html`
+      <style>${mapLibreCss}</style>
+      <section class="locator" style="--locator-height:${Math.max(300, this._config.height ?? 560)}px">
+        <div class="map" role="application" aria-label=${tr("People location map")}></div>
         <header class="topbar">
           <div class="heading">
-            <span class="eyebrow">\${tr("LIVE LOCATIONS")}</span>
-            <strong>\${title}</strong>
+            <span class="eyebrow">${tr("LIVE LOCATIONS")}</span>
+            <strong>${title}</strong>
           </div>
-          <span class="count">\${people.length} \${tr("people")}</span>
+          <span class="count">${people.length} ${tr("people")}</span>
         </header>
-        \${this._mapError ? html\`<div class="map-error">\${tr("Map could not be loaded")}: \${this._mapError}</div>\` : nothing}
-        <div class="carousel" aria-label=\${tr("People")}>
-          \${people.map((person, index) => this._personCard(person, index))}
+        ${this._mapError ? html`<div class="map-error">${tr("Map could not be loaded")}: ${this._mapError}</div>` : nothing}
+        <div class="carousel" aria-label=${tr("People")}>
+          ${people.map((person, index) => this._personCard(person, index))}
         </div>
       </section>
-    \`;
+    `;
   }
 
   static override styles = [
     GlassElement.styles,
-    css\`
+    css`
       :host { display:block; min-width:0; }
       .locator {
         position:relative; height:var(--locator-height); min-height:300px; overflow:hidden;
@@ -476,7 +476,7 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
       @media(prefers-reduced-motion:reduce) {
         .person-card { transition:none; }
       }
-    \`,
+    `,
   ];
 }
 
