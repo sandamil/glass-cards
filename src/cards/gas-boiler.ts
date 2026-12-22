@@ -178,11 +178,9 @@ class GlassGasBoiler extends GlassElement<GasBoilerConfig> {
     ];
     const gas = c.show_gas !== false ? html`<div class="gas">
       <div class="gas-head"><ha-icon icon="mdi:counter"></ha-icon><span>${tr("Gas meter")}</span></div>
-      <div class="gas-totals">
-        <div class="gk"><span class="k">${tr("Runtime today")}</span><span class="v">${fmt(this._num("runtime_today"), 2)}<small> h</small></span></div>
-      </div>
       <div class="gas-grid">
         ${gasRows.map(([period, role, unit, d]) => this._st(role) ? html`<div class="gk"><span class="k">${period}</span><span class="v">${fmt(this._num(role), d)}<small> ${unit}</small></span></div>` : nothing)}
+        ${this._st("runtime_today") ? html`<div class="gk"><span class="k">${tr("Today")}</span><span class="v">${fmt(this._num("runtime_today"), 2)}<small> h</small></span></div>` : nothing}
       </div>
     </div>` : nothing;
 
@@ -230,14 +228,14 @@ class GlassGasBoiler extends GlassElement<GasBoilerConfig> {
     .gas-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
     .gas-head ha-icon{--mdc-icon-size:16px;color:var(--g-text-muted)}
     .gas-sub{font-size:11px;font-weight:500;color:var(--g-text-muted);margin-left:auto}
-    .gas-totals,.gas-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .gas-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
     .gk{display:flex;flex-direction:column;gap:2px;min-width:0}
     .k{font-size:10px;color:var(--g-text-muted);text-transform:uppercase;letter-spacing:.02em}
     .v{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
     .v small{font-size:10px;font-weight:600;color:var(--g-text-muted)}
     .gas-note{font-size:10px;color:var(--g-text-muted);line-height:1.35}
     .still .beam,.still .node.pulse{animation:none}
-    @media (max-width:420px){.gas-totals,.gas-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media (max-width:420px){.gas-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
   `];
 }
 
