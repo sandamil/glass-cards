@@ -445,6 +445,38 @@ export const statusBarSpec: EditorSpec = {
   ],
 };
 
+
+export const peopleLocatorSpec: EditorSpec = {
+  defaults: { height: 560, zoom: 16, pitch: 58, max_age_minutes: 60, map_style: "https://tiles.openfreemap.org/styles/liberty" },
+  form: [
+    grid(
+      { name: "height", selector: { number: { min: 300, max: 1000, mode: "box", unit_of_measurement: "px" } } },
+      { name: "max_age_minutes", selector: { number: { min: 1, max: 1440, mode: "box", unit_of_measurement: "min" } } },
+    ),
+    grid(
+      { name: "zoom", selector: { number: { min: 2, max: 19, mode: "box" } } },
+      { name: "pitch", selector: { number: { min: 0, max: 70, mode: "box", unit_of_measurement: "°" } } },
+    ),
+    { name: "title", selector: { text: {} } },
+    { name: "map_style", selector: { text: {} } },
+    expandable("Advanced", [GLASS_FIELD, TINT_FIELD("glass_tint", "Glass color"), CONTROL_GLASS_FIELD, YAML("styles")]),
+  ],
+  lists: [
+    {
+      name: "people",
+      title: "People",
+      label: (person) => person.name ?? shortId(person.entity) ?? "Person",
+      create: () => ({ entity: "" }),
+      item: (person) => [
+        { name: "entity", selector: { entity: { filter: { domain: "person" } } } },
+        { name: "tracker", selector: { entity: { filter: { domain: "device_tracker" } } } },
+        { name: "name", selector: { text: {} } },
+        { name: "picture", selector: { text: {} } },
+      ],
+    },
+  ],
+};
+
 export const peopleSpec: EditorSpec = {
   credits: [PERSON_INFO_CARD],
   parts: PEOPLE_PARTS,
