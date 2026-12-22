@@ -3912,4 +3912,5 @@ export const es: Dict = {
   "Indoor": "Interior",
   "Gas today": "Gas de hoy",
   "Cost = variable (kWh*price) + daily fixed + monthly fee (from HA sensors). No pump/flow/supply-return data.": "Coste = variable (kWh × precio) + fijo diario + cuota mensual (según sensores de HA). Sin datos de bomba, caudal, impulsión ni retorno.",
+  "Gas": "Gas",
 };
