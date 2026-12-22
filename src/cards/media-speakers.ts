@@ -6,9 +6,9 @@ import { onSelected, setSelected } from "../core/select";
 import "./tabs";
 import type { HomeAssistant } from "../core/types";
 
-/** What the speakers' sidebar shows: the players to pick from, the speakers to play along with the shown one,
+/** What the speakers' sidebar shows: the player itself (in another card's sidebar: drawn by its owner), the players to pick from, the speakers to play along with the shown one,
  *  or the shown player's library. */
-export type SpeakerMode = "play" | "group" | "library";
+export type SpeakerMode = "player" | "play" | "group" | "library";
 
 /** One speaker in the sidebar – its picture (no background, see `speaker_images`), what it plays. */
 export interface SpeakerRow {
@@ -43,6 +43,8 @@ export interface SpeakerOwner {
   speakerVolume(id: string): { down: (e: PointerEvent) => void; move: (e: PointerEvent) => void; up: (e: PointerEvent) => void; cancel: (e: PointerEvent) => void };
   /** the tiles' material (`speakers_glass`, `speakers_color`) */
   speakerTile(): { cls: string; style: string };
+  /** the player tab in the card's own sidebar: the whole player (a glass-media of its own, `show: player`) */
+  speakerPlayer(): HTMLElement | undefined;
   /** the library tab: the shown player's library (a glass-media of its own, `show: library`) */
   speakerLibrary(): HTMLElement | undefined;
   /** what's typed in the library's search field: its rows give way to what matches and what the player's search finds */
@@ -59,6 +61,8 @@ export class GlassMediaSpeakers extends LitElement {
   declare hass?: HomeAssistant;
   declare mode: SpeakerMode;
   owner?: SpeakerOwner;
+  /** told when another tab is picked (the owner shows its player on the first) */
+  onMode?: (mode: SpeakerMode) => void;
   /** the library's search */
   declare private _q: string;
 
@@ -133,13 +137,27 @@ export class GlassMediaSpeakers extends LitElement {
     }
     if (key !== this._tabsKey) {
       this._tabsKey = key;
-      const tab = { play: { name: tr("Speakers") }, group: { name: tr("Play together") }, library: { name: tr("Library") } };
+      // a language with long names has shorter ones for a phone ("Speakers|short"); without one the name stays
+      const short = (name: string) => {
+        const s = tr(`${name}|short`);
+        return s === `${name}|short` ? {} : { short_name: s };
+      };
+      const tab = {
+        player: { name: tr("Player"), ...short("Player") },
+        play: { name: tr("Speakers"), ...short("Speakers") },
+        group: { name: tr("Play together"), short_name: tr("Group") },
+        library: { name: tr("Library"), ...short("Library") },
+      };
       this._tabs.setConfig({ type: "custom:glass-tabs", group: this._group, default: mode, tabs: modes.map((m) => ({ id: m, ...tab[m] })) });
     }
     this._tabs.hass = this.hass;
     // the view opened (a tap on the name: Speakers; on the player: Library) lit in the tabs
     if (this._lit !== mode) setSelected(this._group, (this._lit = mode));
     return this._tabs;
+  }
+
+  protected override updated(changed: Map<string, unknown>) {
+    if (changed.has("mode")) this.onMode?.(this.mode);
   }
 
   protected override render() {
@@ -151,7 +169,7 @@ export class GlassMediaSpeakers extends LitElement {
     const t = o.speakerTile();
     return html`
       ${modes.length > 1 ? this._tabsFor(modes, mode) : nothing}
-      ${mode === "library" ? html`${this._searchField()}<div class="lib">${o.speakerLibrary() ?? nothing}</div>` : this._speakers(o, mode, t)}
+      ${mode === "player" ? (o.speakerPlayer() ?? nothing) : mode === "library" ? html`${this._searchField()}<div class="lib">${o.speakerLibrary() ?? nothing}</div>` : this._speakers(o, mode, t)}
     `;
   }
 

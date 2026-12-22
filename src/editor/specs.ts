@@ -3359,7 +3359,7 @@ export const tabsSpec: EditorSpec = {
       item: () => [
         { name: "id", selector: { text: {} } },
         grid({ name: "name", selector: { text: {} } }, { name: "icon", selector: { icon: {} } }),
-        { name: "short_name", label: "Short name", helper: "A narrow drop-down shows this instead (All devices: Devices)", selector: { text: {} } },
+        { name: "short_name", label: "Short name", helper: "Shown instead where the name doesn't fit (All devices: Devices)", selector: { text: {} } },
       ],
     },
   ],
@@ -3530,6 +3530,8 @@ export const thermostatSpec: EditorSpec = {
                   },
                 },
               ]),
+          { name: "number_x", label: "Number position X", helper: "px from its place: right, with a minus left", selector: { number: { min: -300, max: 300, step: 1, mode: "box", unit_of_measurement: "px" } } },
+          { name: "number_y", label: "Number position Y", helper: "px from its place: down, with a minus up", selector: { number: { min: -300, max: 300, step: 1, mode: "box", unit_of_measurement: "px" } } },
           {
             ...select("number_unit", [
               ["", "°C / °F (default)"],
@@ -3787,6 +3789,8 @@ export const thermostatSpec: EditorSpec = {
                           { ...COLOR_FIELD("dial_way_color"), label: "Ticks still to go", helper: "Between the room's temperature and the set point. Default: the card's colour" },
                           { ...COLOR_FIELD("dial_now_color"), label: "The room's tick" },
                           { name: "dial_rims", label: "Edges catch the light", selector: { boolean: {} } },
+                          { name: "dial_x", label: "Dial position X", helper: "The scale with its knob, px from its place: right, with a minus left", selector: { number: { min: -300, max: 300, step: 1, mode: "box", unit_of_measurement: "px" } } },
+                          { name: "dial_y", label: "Dial position Y", helper: "The scale with its knob, px from its place: down, with a minus up", selector: { number: { min: -300, max: 300, step: 1, mode: "box", unit_of_measurement: "px" } } },
                         ),
                       ),
                       ...part("Handle", { name: "handle_zoom", label: "Magnification", helper: "How much the knob's glass enlarges the scale. Default 1.55", selector: { number: { min: 1, max: 2.5, step: 0.05, mode: "slider" } } }),
@@ -3901,7 +3905,7 @@ export const mediaSpec: EditorSpec = {
       ],
     },
   ],
-  defaults: { layout: "card", show: "all", art_background: true, speakers: true, speaker_panel: "sidebar", library: true, library_layout: "sheet", library_close: 8, visualizer: true, clock: true, follow_playing: true },
+  defaults: { layout: "card", show: "all", art_background: true, speakers: true, speaker_panel: "sidebar", sidebar_tabs: true, library: true, library_layout: "sheet", library_close: 8, visualizer: true, clock: true, follow_playing: true },
   form: (c) => {
     const tile = c.layout === "tile";
     const screen = c.layout === "screen";
@@ -3968,7 +3972,7 @@ export const mediaSpec: EditorSpec = {
               key: "controls",
               title: "Controls",
               schema: [
-                ...(tile ? [] : [{ name: "speakers", label: "Speakers to group", helper: "The button by the volume: speakers of the same kind to play along", selector: { boolean: {} } }]),
+                { name: "speakers", label: "Speakers to group", helper: "The button by the volume: speakers of the same kind to play along", selector: { boolean: {} } },
                 ...(tile
                   ? []
                   : [
@@ -3981,15 +3985,49 @@ export const mediaSpec: EditorSpec = {
                         helper: "Where the players to pick and the speakers to group show",
                       },
                     ]),
-                ...(tile || c.speaker_panel === "menu" || c.layout === "screen"
+                ...(c.speaker_panel === "menu" || screen
                   ? []
                   : [
+                      {
+                        ...select("sidebar_tab", [
+                          ["", "Automatic"],
+                          ...((c.sidebar_player ?? tile) || (!tile && show === "all" && c.sidebar_tabs !== false) ? ([["player", "Player"]] as [string, string][]) : []),
+                          ["play", "Speakers"],
+                          ...(c.speakers === false ? [] : ([["group", "Play together"]] as [string, string][])),
+                          // (in another card's sidebar the library is a tab by default)
+                          ...((c.sidebar_library ?? (c.show === "player" || (!tile && show === "all" && c.library !== false && c.sidebar_tabs !== false))) ? ([["library", "Library"]] as [string, string][]) : []),
+                        ]),
+                        label: "Sidebar opens on",
+                        helper: "The tab shown first. Automatic: Player where there is one, Library after a tap on the player, else Speakers",
+                      },
+                      // the tile always has it: its pill can't skip or seek
+                      ...(tile
+                        ? []
+                        : [
+                            {
+                              name: "sidebar_player",
+                              label: "Player in the sidebar",
+                              helper: "A tab with the whole player: the cover, seeking, previous and next, the volume",
+                              selector: { boolean: {} },
+                            },
+                          ]),
                       {
                         name: "sidebar_library",
                         label: "Library in the sidebar",
                         helper: "A third tab beside Speakers and Play together: the player's library – a tap on the player opens it. Default: on with the player alone",
                         selector: { boolean: {} },
                       },
+                      // the player or the library alone: no tabs by themselves
+                      ...(tile || c.show === "player" || c.show === "library"
+                        ? []
+                        : [
+                            {
+                              name: "sidebar_tabs",
+                              label: "Tabs in a sidebar",
+                              helper: "Opened in another card's sidebar (a speaker's tile): Player, Play together and Library as its tabs",
+                              selector: { boolean: {} },
+                            },
+                          ]),
                     ]),
                 ...(tile
                   ? []
@@ -4146,7 +4184,7 @@ export const mediaSpec: EditorSpec = {
                       )
                     : []),
                 ]),
-            ...(c.speaker_panel === "menu" || c.layout === "tile"
+            ...(c.speaker_panel === "menu"
               ? []
               : part(
                   "Speaker tiles",
@@ -4158,7 +4196,7 @@ export const mediaSpec: EditorSpec = {
           ),
         ],
       },
-      ...(hasPlayer && c.layout !== "tile" && c.speaker_panel !== "menu"
+      ...(hasPlayer && c.speaker_panel !== "menu"
         ? [
             {
               custom: "section",
@@ -5408,7 +5446,7 @@ export const dockSpec: EditorSpec = {
                 { name: "fade", label: "Fade what scrolls under it", helper: "The page fades into the wallpaper above the dock", selector: { boolean: {} } },
                     ]
                   : []),
-                { name: "scroll", label: "Swipe sideways when the buttons don't fit", helper: "The full width – for phones", selector: { boolean: {} } },
+                { name: "scroll", label: "The full width – for phones", selector: { boolean: {} } },
               ],
             },
           ]
