@@ -188,7 +188,6 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
         center: this._initialCenter(),
         zoom: Math.min(19, Math.max(2, this._config.zoom ?? 13)),
         pitch: 0,
-        attributionControl: true,
         cooperativeGestures: true,
       });
       this._map.addControl(new NavigationControl({ showCompass: true, showZoom: false }), "top-right");
