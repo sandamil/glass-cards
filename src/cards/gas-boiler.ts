@@ -1,4 +1,4 @@
-import { locale } from "../i18n";
+import { locale, tr } from "../i18n";
 import { css, html, nothing, svg } from "lit";
 import { GlassElement } from "../core/glass-element";
 import { LiquidController } from "../core/liquid";
@@ -141,19 +141,19 @@ class GlassGasBoiler extends GlassElement<GasBoilerConfig> {
         ${anim && boilerOn && demandOn ? this._beam(PATHS.heat, LEN.heat, HEATC, uid) : nothing}
         ${anim && boilerOn ? this._beam(PATHS.gas, LEN.gas, GASC, uid) : nothing}
       </svg>
-      ${this._node(OUT, boilerOn ? OUTC : undefined, "mdi:weather-partly-cloudy", outV !== undefined ? `${fmt(outV)}°` : "", "Exterior")}
+      ${this._node(OUT, boilerOn ? OUTC : undefined, "mdi:weather-partly-cloudy", outV !== undefined ? `${fmt(outV)}°` : "", tr("Outside temperature"))}
       ${this._node(BO, boilerOn ? HEATC : undefined, "mdi:fire", "", `Boiler: ${boilerOn ? "on (relay)" : "off"}`, boilerOn ? "pulse" : "")}
-      ${this._node(HOME, boilerOn && demandOn ? HEATC : undefined, "mdi:home-thermometer-outline", inV !== undefined ? `${fmt(inV)}°` : "", "Indoor", boilerOn && demandOn ? "pulse" : "")}
-      ${this._node(GAS, boilerOn ? GASC : undefined, "mdi:gas-burner", this._num("gas_m3_day") !== undefined ? `${fmt(this._num("gas_m3_day"), 2)}m³` : "", "Gas today")}
+      ${this._node(HOME, boilerOn && demandOn ? HEATC : undefined, "mdi:home-thermometer-outline", inV !== undefined ? `${fmt(inV)}°` : "", tr("Indoor average temperature"), boilerOn && demandOn ? "pulse" : "")}
+      ${this._node(GAS, boilerOn ? GASC : undefined, "mdi:gas-burner", this._num("gas_m3_day") !== undefined ? `${fmt(this._num("gas_m3_day"), 2)}m³` : "", tr("Gas day (m³)"))}
     </div>`;
 
     const chips: unknown[] = [];
-    if (blocked) chips.push(html`<span class="chip warn"><ha-icon icon="mdi:hand-back-right-off"></ha-icon>${"Manual block"}</span>`);
-    if (hold) chips.push(html`<span class="chip"><ha-icon icon="mdi:account-wrench"></ha-icon>${"Manual hold"}</span>`);
-    if (demandOn) chips.push(html`<span class="chip hot"><ha-icon icon="mdi:radiator"></ha-icon>${"Heat demand"}</span>`);
-    else chips.push(html`<span class="chip"><ha-icon icon="mdi:radiator-off"></ha-icon>${"No demand"}</span>`);
-    if (pumpKnown) chips.push(html`<span class="chip ${pumpOn ? "hot" : ""}"><ha-icon icon="mdi:pump"></ha-icon>${`Pump ${pumpOn ? "on" : "off"}`}</span>`);
-    else chips.push(html`<span class="chip muted"><ha-icon icon="mdi:help-circle-outline"></ha-icon>${"Pump: unknown"}</span>`);
+    if (blocked) chips.push(html`<span class="chip warn"><ha-icon icon="mdi:hand-back-right-off"></ha-icon>${tr("Manual block")}</span>`);
+    if (hold) chips.push(html`<span class="chip"><ha-icon icon="mdi:account-wrench"></ha-icon>${tr("Manual hold")}</span>`);
+    if (demandOn) chips.push(html`<span class="chip hot"><ha-icon icon="mdi:radiator"></ha-icon>${tr("Heat demand")}</span>`);
+    else chips.push(html`<span class="chip"><ha-icon icon="mdi:radiator-off"></ha-icon>${tr("No demand")}</span>`);
+    if (pumpKnown) chips.push(html`<span class="chip ${pumpOn ? "hot" : ""}"><ha-icon icon="mdi:pump"></ha-icon>${tr(pumpOn ? "Pump on" : "Pump off")}</span>`);
+    else chips.push(html`<span class="chip muted"><ha-icon icon="mdi:help-circle-outline"></ha-icon>${tr("Pump: unknown")}</span>`);
 
     const mat = (m: Material | undefined, color: string | undefined, def: Material | undefined) => {
       const use = m ?? (color ? def : undefined);
@@ -164,29 +164,29 @@ class GlassGasBoiler extends GlassElement<GasBoilerConfig> {
 
     // Modes are display-only placeholders (no service calls / no automations)
     const mode = c.show_modes !== false ? html`<div class="row modes-row">
-      <div class=${`seg wide ${track.cls}`} style=${track.style} title="Planned modes (not connected yet)">
-        ${MODES.map((m) => html`<button class="segb ${m === "off" ? `cur ${act.cls}` : "disabled"}" style=${m === "off" ? act.style : ""} disabled aria-disabled="true" title="Mode not connected (visual only)">
-          ${MODE_LABELS[m]}
+      <div class=${`seg wide ${track.cls}`} style=${track.style} title=${tr("Planned modes (not connected yet)")}>
+        ${MODES.map((m) => html`<button class="segb ${m === "off" ? `cur ${act.cls}` : "disabled"}" style=${m === "off" ? act.style : ""} disabled aria-disabled="true" title=${tr("Mode not connected (visual only)")}>
+          ${tr(MODE_LABELS[m])}
         </button>`)}
       </div>
-      <span class="mode-note">modes not connected</span>
+      <span class="mode-note">${tr("modes not connected")}</span>
     </div>` : nothing;
 
     const gasRows: [string, Role, string, number][] = [
-      ["Today", "gas_m3_day", "m³", 2], ["Today", "gas_kwh_day", "kWh", 2], ["Today", "gas_cost_day", "€", 2],
-      ["Month", "gas_m3_month", "m³", 2], ["Month", "gas_kwh_month", "kWh", 1], ["Month", "gas_cost_month", "€", 2],
+      [tr("Today"), "gas_m3_day", "m³", 2], [tr("Today"), "gas_kwh_day", "kWh", 2], [tr("Today"), "gas_cost_day", "€", 2],
+      [tr("Month"), "gas_m3_month", "m³", 2], [tr("Month"), "gas_kwh_month", "kWh", 1], [tr("Month"), "gas_cost_month", "€", 2],
     ];
     const gas = c.show_gas !== false ? html`<div class="gas">
-      <div class="gas-head"><ha-icon icon="mdi:counter"></ha-icon><span>Gas meter</span><span class="gas-sub">adjusted real reading</span></div>
+      <div class="gas-head"><ha-icon icon="mdi:counter"></ha-icon><span>${tr("Gas meter")}</span><span class="gas-sub">${tr("adjusted real reading")}</span></div>
       <div class="gas-totals">
-        <div class="gk"><span class="k">Total</span><span class="v">${fmt(this._num("gas_m3_total"), 2)}<small> m³</small></span></div>
-        <div class="gk"><span class="k">Total</span><span class="v">${fmt(this._num("gas_kwh_total"), 1)}<small> kWh</small></span></div>
-        <div class="gk"><span class="k">Runtime today</span><span class="v">${fmt(this._num("runtime_today"), 2)}<small> h</small></span></div>
+        <div class="gk"><span class="k">${tr("Total")}</span><span class="v">${fmt(this._num("gas_m3_total"), 2)}<small> m³</small></span></div>
+        <div class="gk"><span class="k">${tr("Total")}</span><span class="v">${fmt(this._num("gas_kwh_total"), 1)}<small> kWh</small></span></div>
+        <div class="gk"><span class="k">${tr("Runtime today")}</span><span class="v">${fmt(this._num("runtime_today"), 2)}<small> h</small></span></div>
       </div>
       <div class="gas-grid">
         ${gasRows.map(([period, role, unit, d]) => this._st(role) ? html`<div class="gk"><span class="k">${period}</span><span class="v">${fmt(this._num(role), d)}<small> ${unit}</small></span></div>` : nothing)}
       </div>
-      <div class="gas-note">Cost = variable (kWh*price) + daily fixed + monthly fee (from HA sensors). No pump/flow/supply-return data.</div>
+      <div class="gas-note">${tr("Cost = variable (kWh*price) + daily fixed + monthly fee (from HA sensors). No pump/flow/supply-return data.")}</div>
     </div>` : nothing;
 
     const nodeVars = `${c.idle_color && c.idle_color !== "none" ? `--hp-idle:${cssColor(c.idle_color)};` : ""}`;
