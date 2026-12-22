@@ -177,16 +177,13 @@ class GlassGasBoiler extends GlassElement<GasBoilerConfig> {
       [tr("Month"), "gas_m3_month", "m³", 2], [tr("Month"), "gas_kwh_month", "kWh", 1], [tr("Month"), "gas_cost_month", "€", 2],
     ];
     const gas = c.show_gas !== false ? html`<div class="gas">
-      <div class="gas-head"><ha-icon icon="mdi:counter"></ha-icon><span>${tr("Gas meter")}</span><span class="gas-sub">${tr("adjusted real reading")}</span></div>
+      <div class="gas-head"><ha-icon icon="mdi:counter"></ha-icon><span>${tr("Gas meter")}</span></div>
       <div class="gas-totals">
-        <div class="gk"><span class="k">${tr("Total")}</span><span class="v">${fmt(this._num("gas_m3_total"), 2)}<small> m³</small></span></div>
-        <div class="gk"><span class="k">${tr("Total")}</span><span class="v">${fmt(this._num("gas_kwh_total"), 1)}<small> kWh</small></span></div>
         <div class="gk"><span class="k">${tr("Runtime today")}</span><span class="v">${fmt(this._num("runtime_today"), 2)}<small> h</small></span></div>
       </div>
       <div class="gas-grid">
         ${gasRows.map(([period, role, unit, d]) => this._st(role) ? html`<div class="gk"><span class="k">${period}</span><span class="v">${fmt(this._num(role), d)}<small> ${unit}</small></span></div>` : nothing)}
       </div>
-      <div class="gas-note">${tr("Cost = variable (kWh*price) + daily fixed + monthly fee (from HA sensors). No pump/flow/supply-return data.")}</div>
     </div>` : nothing;
 
     const nodeVars = `${c.idle_color && c.idle_color !== "none" ? `--hp-idle:${cssColor(c.idle_color)};` : ""}`;
