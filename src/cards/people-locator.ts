@@ -98,8 +98,14 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
     if (!hass || !entity) return undefined;
     const tracker = config.tracker ? hass.states[config.tracker] : undefined;
     const point = (source?: HassEntity) => {
-      const lat = Number(source?.attributes.latitude);
-      const lon = Number(source?.attributes.longitude);
+      const rawLat = source?.attributes.latitude;
+      const rawLon = source?.attributes.longitude;
+      if (
+        rawLat === null || rawLat === undefined || rawLon === null || rawLon === undefined ||
+        (typeof rawLat === "string" && !rawLat.trim()) || (typeof rawLon === "string" && !rawLon.trim())
+      ) return undefined;
+      const lat = Number(rawLat);
+      const lon = Number(rawLon);
       return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180
         ? { latitude: lat, longitude: lon }
         : undefined;
@@ -115,7 +121,8 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
     const state = entity.state === "unknown" || entity.state === "unavailable"
       ? tracker?.state ?? entity.state
       : entity.state;
-    const label = hass.formatEntityState ? hass.formatEntityState(entity) : state.replaceAll("_", " ");
+    const labelEntity = (entity.state === "unknown" || entity.state === "unavailable") && tracker ? tracker : entity;
+    const label = hass.formatEntityState ? hass.formatEntityState(labelEntity) : state.replaceAll("_", " ");
     return {
       config,
       entity,
@@ -181,9 +188,10 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
       this._map.on("load", () => {
         this._addBuildings();
         this._mapReady = true;
+        this._mapError = "";
         this.requestUpdate();
         this._syncMarkers();
-        const first = this._people().find((person) => person.longitude !== undefined && person.latitude !== undefined);
+        const first = this._people().find((person) => person.fresh && person.longitude !== undefined && person.latitude !== undefined);
         if (first) this._focus(first, true);
       });
       this._map.on("error", (event) => {
@@ -449,6 +457,7 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
       .person-marker.stale { opacity:.42; filter:grayscale(.8); }
       .person-marker.selected .marker-avatar { box-shadow:0 0 0 3px #168cff,0 0 0 8px rgba(22,140,255,.2); }
       .maplibregl-ctrl-top-right { top:88px; right:18px; }
+      .maplibregl-ctrl-bottom-right { bottom:126px; right:18px; }
       .maplibregl-ctrl-group { border-radius:13px!important; overflow:hidden; box-shadow:0 4px 16px rgba(0,0,0,.18)!important; }
       @media(max-width:600px) {
         .locator { border-radius:20px; }
