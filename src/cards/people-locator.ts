@@ -61,7 +61,6 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
     return {
       people: Object.keys(hass.states)
         .filter((id) => id.startsWith("person."))
-        .slice(0, 4)
         .map((entity) => ({ entity })),
     };
   }
@@ -74,7 +73,11 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
   }
 
   protected override watchedEntities(config: PeopleLocatorConfig) {
-    return config.people.flatMap((person) => [person.entity, person.tracker].filter(Boolean) as string[]);
+    const configured = config.people.flatMap((person) => [person.entity, person.tracker].filter(Boolean) as string[]);
+    // HA's person.source points at its currently selected device_tracker; watch trackers
+    // too so the fallback follows that source when it changes.
+    const trackers = Object.keys(this._hass?.states ?? {}).filter((id) => id.startsWith("device_tracker."));
+    return [...new Set([...configured, ...trackers])];
   }
 
   protected override updated() {
@@ -96,7 +99,11 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
     const hass = this._hass;
     const entity = hass?.states[config.entity];
     if (!hass || !entity) return undefined;
-    const tracker = config.tracker ? hass.states[config.tracker] : undefined;
+    const sourceId = config.tracker ??
+      (typeof entity.attributes.source === "string" && entity.attributes.source.startsWith("device_tracker.")
+        ? entity.attributes.source
+        : undefined);
+    const tracker = sourceId ? hass.states[sourceId] : undefined;
     const point = (source?: HassEntity) => {
       const rawLat = source?.attributes.latitude;
       const rawLon = source?.attributes.longitude;
