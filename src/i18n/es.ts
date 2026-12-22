@@ -3904,6 +3904,8 @@ export const es: Dict = {
   "Mode not connected (visual only)": "Modo sin conectar (solo visual)",
   "modes not connected": "modos sin conectar",
   "Gas meter": "Contador de gas",
+  "Cost": "Coste",
+  "Runtime": "Tiempo de funcionamiento",
   "adjusted real reading": "lectura real ajustada",
   "Runtime today": "Funcionamiento hoy",
   "Boiler: on (relay)": "Caldera: encendida (relé)",
