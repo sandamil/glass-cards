@@ -142,7 +142,7 @@ class GlassGasBoiler extends GlassElement<GasBoilerConfig> {
         ${anim && boilerOn ? this._beam(PATHS.gas, LEN.gas, GASC, uid) : nothing}
       </svg>
       ${this._node(OUT, boilerOn ? OUTC : undefined, "mdi:weather-partly-cloudy", outV !== undefined ? `${fmt(outV)}°` : "", tr("Outside temperature"))}
-      ${this._node(BO, boilerOn ? HEATC : undefined, "mdi:fire", "", `Boiler: ${boilerOn ? "on (relay)" : "off"}`, boilerOn ? "pulse" : "")}
+      ${this._node(BO, boilerOn ? HEATC : undefined, "mdi:fire", "", tr(boilerOn ? "Boiler: on (relay)" : "Boiler: off"), boilerOn ? "pulse" : "")}
       ${this._node(HOME, boilerOn && demandOn ? HEATC : undefined, "mdi:home-thermometer-outline", inV !== undefined ? `${fmt(inV)}°` : "", tr("Indoor average temperature"), boilerOn && demandOn ? "pulse" : "")}
       ${this._node(GAS, boilerOn ? GASC : undefined, "mdi:gas-burner", this._num("gas_m3_day") !== undefined ? `${fmt(this._num("gas_m3_day"), 2)}m³` : "", tr("Gas day (m³)"))}
     </div>`;
