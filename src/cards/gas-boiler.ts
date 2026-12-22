@@ -21,7 +21,7 @@ type Role =
   | "demand" | "pump"
   | "gas_m3_total" | "gas_kwh_total"
   | "gas_m3_day" | "gas_kwh_day" | "gas_m3_month" | "gas_kwh_month"
-  | "gas_cost_day" | "gas_cost_month" | "runtime_today";
+  | "gas_cost_day" | "gas_cost_month" | "runtime_today" | "runtime_month";
 
 interface GasBoilerConfig extends BaseCardConfig {
   name?: string;
@@ -172,15 +172,25 @@ class GlassGasBoiler extends GlassElement<GasBoilerConfig> {
       <span class="mode-note">${tr("modes not connected")}</span>
     </div>` : nothing;
 
-    const gasRows: [string, Role, string, number][] = [
-      [tr("Today"), "gas_m3_day", "m³", 2], [tr("Today"), "gas_kwh_day", "kWh", 2], [tr("Today"), "gas_cost_day", "€", 2],
-      [tr("Month"), "gas_m3_month", "m³", 2], [tr("Month"), "gas_kwh_month", "kWh", 1], [tr("Month"), "gas_cost_month", "€", 2],
-    ];
     const gas = c.show_gas !== false ? html`<div class="gas">
       <div class="gas-head"><ha-icon icon="mdi:counter"></ha-icon><span>${tr("Gas meter")}</span></div>
-      <div class="gas-grid">
-        ${gasRows.map(([period, role, unit, d]) => this._st(role) ? html`<div class="gk"><span class="k">${period}</span><span class="v">${fmt(this._num(role), d)}<small> ${unit}</small></span></div>` : nothing)}
-        ${this._st("runtime_today") ? html`<div class="gk"><span class="k">${tr("Today")}</span><span class="v">${fmt(this._num("runtime_today"), 2)}<small> h</small></span></div>` : nothing}
+      <div class="gas-period">
+        <div class="gas-period-title">${tr("Today")}</div>
+        <div class="gas-grid">
+          ${this._st("gas_m3_day") ? html`<div class="gk"><span class="k">m³</span><span class="v">${fmt(this._num("gas_m3_day"), 2)}</span></div>` : nothing}
+          ${this._st("gas_kwh_day") ? html`<div class="gk"><span class="k">kWh</span><span class="v">${fmt(this._num("gas_kwh_day"), 2)}</span></div>` : nothing}
+          ${this._st("gas_cost_day") ? html`<div class="gk"><span class="k">${tr("Cost")}</span><span class="v">${fmt(this._num("gas_cost_day"), 2)}<small> €</small></span></div>` : nothing}
+          ${this._st("runtime_today") ? html`<div class="gk"><span class="k">${tr("Runtime")}</span><span class="v">${fmt(this._num("runtime_today"), 2)}<small> h</small></span></div>` : nothing}
+        </div>
+      </div>
+      <div class="gas-period">
+        <div class="gas-period-title">${tr("Month")}</div>
+        <div class="gas-grid">
+          ${this._st("gas_m3_month") ? html`<div class="gk"><span class="k">m³</span><span class="v">${fmt(this._num("gas_m3_month"), 2)}</span></div>` : nothing}
+          ${this._st("gas_kwh_month") ? html`<div class="gk"><span class="k">kWh</span><span class="v">${fmt(this._num("gas_kwh_month"), 1)}</span></div>` : nothing}
+          ${this._st("gas_cost_month") ? html`<div class="gk"><span class="k">${tr("Cost")}</span><span class="v">${fmt(this._num("gas_cost_month"), 2)}<small> €</small></span></div>` : nothing}
+          ${this._st("runtime_month") ? html`<div class="gk"><span class="k">${tr("Runtime")}</span><span class="v">${fmt(this._num("runtime_month"), 2)}<small> h</small></span></div>` : nothing}
+        </div>
       </div>
     </div>` : nothing;
 
@@ -224,7 +234,10 @@ class GlassGasBoiler extends GlassElement<GasBoilerConfig> {
     .segb{flex:1 1 0;min-width:0;border:0;background:transparent;color:var(--g-text-muted);font:inherit;font-size:12px;font-weight:600;padding:7px 10px;border-radius:999px;cursor:default;white-space:nowrap}
     .segb.cur{color:#fff;background:rgba(120,120,130,.55);box-shadow:0 1px 3px rgba(0,0,0,.18)}
     .segb.disabled{opacity:.75}
-    .gas{display:flex;flex-direction:column;gap:8px;padding:10px 4px 0;border-top:1px solid rgba(255,255,255,.08)}
+    .gas{display:flex;flex-direction:column;gap:10px;padding:10px 4px 0;border-top:1px solid rgba(255,255,255,.08)}
+    .gas-period{display:flex;flex-direction:column;gap:5px}
+    .gas-period-title{font-size:11px;font-weight:700;color:var(--g-text-muted);text-transform:uppercase;letter-spacing:.03em}
+    .gas-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
     .gas-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
     .gas-head ha-icon{--mdc-icon-size:16px;color:var(--g-text-muted)}
     .gas-sub{font-size:11px;font-weight:500;color:var(--g-text-muted);margin-left:auto}
