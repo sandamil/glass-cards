@@ -14,6 +14,7 @@ import { registerGlassIcons } from "./core/glass-icons";
 import "./cards/date-header";
 import "./cards/status-bar";
 import "./cards/people";
+import "./cards/people-locator";
 import "./cards/dock";
 import "./cards/now";
 import "./cards/room-card";
