@@ -3920,7 +3920,6 @@ export const es: Dict = {
   "LIVE LOCATIONS": "UBICACIONES EN DIRECTO",
   "People location map": "Mapa de ubicación de personas",
   "people": "personas",
-  "People": "Personas",
   "No location": "Sin ubicación",
   "Location may be outdated": "La ubicación puede estar desactualizada",
   "Time unavailable": "Hora no disponible",
