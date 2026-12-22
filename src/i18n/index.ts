@@ -1,6 +1,7 @@
 import { cs } from "./cs";
 import { de } from "./de";
 import { el } from "./el";
+import { es } from "./es";
 
 /**
  * One dictionary for the cards and the editor. The source language is English: a text's
@@ -53,12 +54,13 @@ const en: Dict = {
   "cover.closing": "Closing",
 };
 
-const PACKS: Record<string, Dict> = { cs, de, el };
+const PACKS: Record<string, Dict> = { cs, de, el, es };
 /** The languages there is a pack for, by their own name (the editor's language picker). */
 export const LANGS: [string, string][] = [
   ["en", "English"],
   ["cs", "Čeština"], // i18n-ok
   ["de", "Deutsch"],
+  ["es", "Español"], // i18n-ok
   ["el", "Ελληνικά"], // i18n-ok
 ];
 const packOf = (l: string) => PACKS[l] ?? PACKS[l.split("-")[0]];
