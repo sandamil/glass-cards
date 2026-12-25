@@ -205,9 +205,11 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
         container,
         style,
         center: this._initialCenter(),
-        zoom: Math.min(19, Math.max(2, this._config.zoom ?? 5)),
-        pitch: 0,
-        bearing: 0,
+        // Start at neighbourhood scale so vector building footprints and their
+        // 3D extrusions are visible immediately, even before selecting a person.
+        zoom: Math.min(19, Math.max(14, this._config.zoom ?? 16)),
+        pitch: Math.min(65, Math.max(0, this._config.pitch ?? 55)),
+        bearing: -18,
         maxPitch: 75,
         cooperativeGestures: false,
       });
