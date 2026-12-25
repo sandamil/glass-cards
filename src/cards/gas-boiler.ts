@@ -18,7 +18,7 @@ import { surface } from "../core/styles";
 type Role =
   | "boiler_switch" | "blocked" | "manual_hold"
   | "outside" | "indoor"
-  | "demand" | "pump"
+  | "demand" | "pump" | "mode" | "mode_duration" | "mode_timer_remaining" | "temp_eco" | "temp_confort" | "temp_boost"
   | "gas_m3_total" | "gas_kwh_total"
   | "gas_m3_day" | "gas_kwh_day" | "gas_m3_month" | "gas_kwh_month"
   | "gas_cost_day" | "gas_cost_month" | "runtime_today" | "runtime_month";
@@ -67,6 +67,7 @@ class GlassGasBoiler extends GlassElement<GasBoilerConfig> {
   static override parts = HEAT_PUMP_PARTS;
   static getConfigElement() { return makeEditor(gasBoilerSpec); }
   static getStubConfig() { return { entities: { boiler_switch: "switch.shellycaldera", outside: "sensor.avamet_temperatura", indoor: "sensor.temperatura_media_de_casa" } }; }
+  private _settingsOpen = false;
   private _ids: Partial<Record<Role, string>> = {};
 
   protected override validateConfig(c: GasBoilerConfig) {
@@ -162,14 +163,47 @@ class GlassGasBoiler extends GlassElement<GasBoilerConfig> {
     const track = mat(c.modes_glass, c.modes_color, "flat");
     const act = mat(c.active_glass, c.active_color, "dark");
 
-    // Modes are display-only placeholders (no service calls / no automations)
-    const mode = c.show_modes !== false ? html`<div class="row modes-row">
-      <div class=${`seg wide ${track.cls}`} style=${track.style} title=${tr("Planned modes (not connected yet)")}>
-        ${MODES.map((m) => html`<button class="segb ${m === "off" ? `cur ${act.cls}` : "disabled"}" style=${m === "off" ? act.style : ""} disabled aria-disabled="true" title=${tr("Mode not connected (visual only)")}>
-          ${tr(MODE_LABELS[m])}
-        </button>`)}
-      </div>
-      <span class="mode-note">${tr("modes not connected")}</span>
+    const modeId = this._ids.mode;
+    const modeState = this._st("mode")?.state;
+    const duration = this._st("mode_duration");
+    const timer = this._st("mode_timer_remaining");
+    const temps = ["temp_eco", "temp_confort", "temp_boost"] as const;
+    const hasSettings = !!(duration || timer || temps.some(role => this._st(role)));
+    const moreInfo = (role: Role) => {
+      const entityId = this._ids[role];
+      if (entityId) this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId } }));
+    };
+    const setTemp = (role: Role, delta: number) => {
+      const st = this._st(role), id = this._ids[role];
+      if (!st || !id) return;
+      const domain = id.split(".")[0];
+      if (domain !== "input_number" && domain !== "number") return;
+      const cur = Number(st.state), step = Number(st.attributes.step ?? 0.5);
+      const min = Number(st.attributes.min ?? 5), max = Number(st.attributes.max ?? 35);
+      if (!Number.isFinite(cur) || !Number.isFinite(step)) return;
+      const value = Math.min(max, Math.max(min, +(cur + delta * step).toFixed(2)));
+      this._hass?.callService(domain, "set_value", { entity_id: id, value });
+    };
+    const mode = c.show_modes !== false && modeId ? html`<div class="seg wide ${track.cls}" style=${track.style}>
+      ${(this._st("mode")?.attributes.options as string[] | undefined ?? []).map(option => html`
+        <button class="segb ${modeState === option ? `cur ${act.cls}` : ""}" style=${modeState === option ? act.style : ""}
+          aria-pressed=${modeState === option ? "true" : "false"} @click=${() => {
+            const domain = modeId.split(".")[0];
+            if (domain === "input_select" || domain === "select") this._hass?.callService(domain, "select_option", { entity_id: modeId, option });
+          }}>${option}</button>`)}
+    </div>` : nothing;
+    const gear = hasSettings ? html`<button class="gear" aria-label=${tr("Settings")} aria-expanded=${this._settingsOpen ? "true" : "false"} @click=${() => { this._settingsOpen = !this._settingsOpen; this.requestUpdate(); }}><ha-icon icon="mdi:cog-outline"></ha-icon></button>` : nothing;
+    const settings = hasSettings && this._settingsOpen ? html`<div class="settings-panel">
+      ${duration ? html`<button class="meta-pill" @click=${() => moreInfo("mode_duration")}>${tr("Duration")}: ${duration.state}</button>` : nothing}
+      ${timer ? html`<button class="meta-pill" @click=${() => moreInfo("mode_timer_remaining")}>${tr("Time left")}: ${timer.attributes.remaining ?? timer.state}</button>` : nothing}
+      <div class="temps-grid">${temps.map((role, i) => {
+        const st = this._st(role);
+        if (!st) return nothing;
+        return html`<div class="temp-ctl"><span>${["ECO", "CONFORT", "BOOST"][i]}</span>
+          <div class="temp-box"><button @click=${() => setTemp(role, -1)} aria-label="-">−</button>
+          <button @click=${() => moreInfo(role)}>${st.state}°</button>
+          <button @click=${() => setTemp(role, 1)} aria-label="+">+</button></div></div>`;
+      })}</div>
     </div>` : nothing;
 
     const gas = c.show_gas !== false ? html`<div class="gas">
@@ -199,7 +233,7 @@ class GlassGasBoiler extends GlassElement<GasBoilerConfig> {
       ${c.name ? html`<div class="title">${c.name}</div>` : nothing}
       ${scheme}
       ${chips.length ? html`<div class="chips">${chips}</div>` : nothing}
-      ${mode !== nothing ? html`<div class="rows">${mode}</div>` : nothing}
+      ${mode !== nothing || gear !== nothing ? html`<div class="rows"><div class="mode-head">${mode}${gear}</div>${settings}</div>` : nothing}
       ${gas}
     </div>`;
   }
@@ -227,11 +261,20 @@ class GlassGasBoiler extends GlassElement<GasBoilerConfig> {
     .chip.muted{opacity:.85}
     .rows{display:flex;flex-direction:column;gap:8px}
     .row{display:flex;align-items:center;gap:10px;min-width:0}
+    .mode-head{display:flex;align-items:center;gap:8px}
+    .mode-head .seg{flex:1}
+    .gear,.meta-pill,.temp-box button{border:0;background:rgba(120,120,128,.16);color:var(--g-text);cursor:pointer;font:inherit;border-radius:12px;padding:6px}
+    .gear{flex:0 0 auto;border-radius:50%;width:34px;height:34px}
+    .settings-panel{display:flex;flex-direction:column;gap:8px}
+    .temps-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+    .temp-ctl{display:flex;flex-direction:column;gap:4px;text-align:center;font-size:11px}
+    .temp-box{display:flex;justify-content:space-between;align-items:center;gap:2px}
+    @media(max-width:420px){.temps-grid{grid-template-columns:1fr}}
     .modes-row{flex-direction:column;align-items:stretch}
     .mode-note{font-size:10px;color:var(--g-text-muted);padding:0 4px}
     .seg{display:flex;gap:2px;padding:3px;border-radius:999px;background:rgba(120,120,128,.16);min-width:0;overflow:hidden}
     .seg.wide{width:100%}
-    .segb{flex:1 1 0;min-width:0;border:0;background:transparent;color:var(--g-text-muted);font:inherit;font-size:12px;font-weight:600;padding:7px 10px;border-radius:999px;cursor:default;white-space:nowrap}
+    .segb{flex:1 1 0;min-width:0;border:0;background:transparent;color:var(--g-text-muted);font:inherit;font-size:12px;font-weight:600;padding:7px 10px;border-radius:999px;cursor:pointer;white-space:nowrap}
     .segb.cur{color:#fff;background:rgba(120,120,130,.55);box-shadow:0 1px 3px rgba(0,0,0,.18)}
     .segb.disabled{opacity:.75}
     .gas{display:flex;flex-direction:column;gap:10px;padding:10px 4px 0;border-top:1px solid rgba(255,255,255,.08)}
