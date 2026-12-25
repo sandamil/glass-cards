@@ -190,9 +190,9 @@ export function popupBody(c: PopupConfig, hass: HomeAssistant | undefined, o: { 
     for (const el of els) {
       const h = (cardSource.get(el) as { height?: unknown } | undefined)?.height;
       if (o.locationMap || String(h ?? "").trim() === "100%") el.style.cssText += ";flex:1 1 0;min-height:0;height:100%";
-      if (o.locationMap && el.tagName?.toLowerCase() === "glass-people-locator") el.setAttribute("data-location-map", "");
       // the others are never lower than what is in them: longer than the pop-up, they scroll in it (a panel's last rows were cut)
       else el.style.minHeight = "max-content";
+      if (o.locationMap && el.tagName?.toLowerCase() === "glass-people-locator") el.setAttribute("data-location-map", "");
     }
   }
   return { box, els, head };
