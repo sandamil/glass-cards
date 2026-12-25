@@ -57,8 +57,6 @@ const PATHS = {
 const LEN = { out: BO[0] - OUT[0] - 2 * R - 4, heat: HOME[0] - BO[0] - 2 * R - 4, gas: GAS[0] - BO[0] + 2 * (H - 10 - Y - R) };
 const SPEED = 40; const TAIL = 34; const N_TAIL = 20;
 
-const MODES = ["off", "comfort", "home", "sleep"] as const;
-const MODE_LABELS: Record<string, string> = { off: "Off", comfort: "Comfort", home: "Home", sleep: "Sleep" };
 
 class GlassGasBoiler extends GlassElement<GasBoilerConfig> {
   static override sidebarCapable = true;
