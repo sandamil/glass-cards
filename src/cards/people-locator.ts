@@ -358,7 +358,6 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
     if (!this._config || !this._hass) return nothing;
     const people = this._people();
     if (this._selected >= people.length) this._selected = 0;
-    const title = this._config.title ?? tr("Locations");
     return html`
       <style>${mapLibreCss}</style>
       <section class="locator" style="--locator-height:${Math.max(300, this._config.height ?? 560)}px">
