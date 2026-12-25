@@ -133,7 +133,18 @@ const hashOf = (h: string | undefined) => (h ? `#${String(h).replace(/^#/, "")}`
 export function popupBody(c: PopupConfig, hass: HomeAssistant | undefined, o: { mode?: Mode; fill?: boolean; reuse?: ChildEl[]; liftHead?: boolean; locationMap?: boolean }) {
   // liftHead (header_sticky): its header card – on top, or the first in a panel on top – taken out, to stand
   // above the scrolling cards (the window's `head`): they scroll away under it, never over its ×
-  let cards = c.cards ?? [];
+  // The #locations popup has its own people carousel inside glass-people-locator.
+  // Remove legacy glass-people cards from this popup only, otherwise the same people
+  // remain rendered in the scrolling column below the full-screen map.
+  const withoutLegacyPeople = (items: BaseCardConfig[]): BaseCardConfig[] => items
+    .filter((item) => item.type !== "custom:glass-people")
+    .map((item) => {
+      const nested = (item as BaseCardConfig & { cards?: BaseCardConfig[] }).cards;
+      return Array.isArray(nested)
+        ? { ...item, cards: withoutLegacyPeople(nested) }
+        : item;
+    });
+  let cards = o.locationMap ? withoutLegacyPeople(c.cards ?? []) : (c.cards ?? []);
   let head: ChildEl[] = [];
   if (o.liftHead && c.header_sticky !== false) {
     const first = cards[0] as { type?: string; cards?: BaseCardConfig[] } | undefined;
