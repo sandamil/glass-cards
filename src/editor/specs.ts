@@ -4,12 +4,13 @@ import { t } from "./i18n";
 import { popupMenu } from "../core/popup-menu";
 import { DEFAULT_MODES } from "../core/schedule-model";
 import { tr } from "../i18n";
+import { defaultTilts } from "../core/tilts";
 import { MATERIALS } from "../core/materials";
 import { knownIntegration, machineOf, sidebarOf, type MachineConfig } from "../core/machines";
 import { autoRound, roundJobs, type RoundJob } from "../core/round-job";
 import { SIDEBAR_TEMPLATES, fillSidebar, refillSidebar } from "../core/sidebar-template";
-import { AIR_QUALITY_PARTS, ALARM_RING_PARTS, ALARMS_PARTS, AUTOMATION_PARTS, CAMERA_PARTS, SECURITY_PARTS, BLIND_PARTS, CALENDAR_PARTS, CALENDAR_VIEW_PARTS, CLOCK_WEATHER_PARTS, DATE_HEADER_PARTS, DIVIDER_PARTS, GRAPH_PARTS, SCHEDULE_PARTS, DOCK_PARTS, HEAT_PUMP_PARTS, LIGHT_PARTS, MEDIA_PARTS, NOTIFICATIONS_PARTS, NOW_PARTS, PANEL_PARTS, PEOPLE_PARTS, CHART_PARTS, PERIOD_PARTS, POPUP_HEADER_PARTS, RADAR_PARTS, ROOM_PARTS, STATUS_PARTS, THERMOSTAT_PARTS, TILE_PARTS, TIMER_PARTS } from "../core/card-parts";
-import { ANIMATION_FIELD, animationsPart, COLOR_FIELD, CONTROL_GLASS_FIELD, ICON_FIELD, TEXT_FIELD, TINT_FIELD, GLASS_FIELD, YAML, actionFields, POPUP_LINK, expandable, grid, part, select, type Credit, type EditorSpec, type ListSpec, type Schema, foreignCards, hasDock } from "./editor";
+import { SCREENSAVER_PARTS, AIR_QUALITY_PARTS, ALARM_RING_PARTS, ALARMS_PARTS, AUTOMATION_PARTS, CAMERA_PARTS, SECURITY_PARTS, BLIND_PARTS, CALENDAR_PARTS, CALENDAR_VIEW_PARTS, CLOCK_WEATHER_PARTS, DATE_HEADER_PARTS, DIVIDER_PARTS, GRAPH_PARTS, SCHEDULE_PARTS, DOCK_PARTS, HEAT_PUMP_PARTS, LIGHT_PARTS, MEDIA_PARTS, NOTIFICATIONS_PARTS, NOW_PARTS, PANEL_PARTS, PEOPLE_PARTS, CHART_PARTS, PERIOD_PARTS, POPUP_HEADER_PARTS, RADAR_PARTS, ROOM_PARTS, STATUS_PARTS, THERMOSTAT_PARTS, TILE_PARTS, TIMER_PARTS } from "../core/card-parts";
+import { ANIMATION_FIELD, animationsPart, COLOR_FIELD, CONTROL_GLASS_FIELD, ICON_FIELD, TEXT_FIELD, TINT_FIELD, GLASS_FIELD, YAML, actionFields, POPUP_LINK, expandable, grid, part, select, type CardPlace, type Credit, type EditorSpec, type ListSpec, type Schema, foreignCards, hasDock } from "./editor";
 
 const ALIGN: [string, string][] = [
   ["start", "Left / top"],
@@ -175,12 +176,20 @@ const STAT_FIELD = (title = "Over a period"): Schema => ({
 
 export const statusBarSpec: EditorSpec = {
   parts: STATUS_PARTS,
-  defaults: { size: 36, gap: 8, wrap: true, align: "start", pack: false, pack_animation: true, layout: "chips", animations: true, animate_count: true, animate_bars: true },
+  defaults: { size: 36, gap: 8, wrap: true, align: "start", pack: false, pack_animation: true, layout: "chips", rotate_direction: "up", animations: true, animate_count: true, animate_bars: true },
+  // chips with `rotate` (as a dock's status pill was first set up) are the same as the layout of its own
+  normalize: (c) => (Number(c.rotate) > 0 && (c.layout ?? "chips") === "chips" ? { ...c, layout: "rotate" } : c),
+  adjust: (next, prev) => {
+    if (next.layout === "rotate" || prev.layout !== "rotate") return next;
+    const { rotate: _s, rotate_direction: _d, ...rest } = next;
+    return rest;
+  },
   form: (c) => {
     const layout = c.layout ?? "chips";
+    const rotate = layout === "rotate";
     const chips = layout === "chips";
     const STAT = STAT_FIELD();
-    const itemsTitle: Record<string, string> = { chips: "Chips", list: "Rows", pills: "Pills", figures: "Figures", tiles: "Tiles", bars: "Bars" };
+    const itemsTitle: Record<string, string> = { chips: "Chips", rotate: "Items", list: "Rows", pills: "Pills", figures: "Figures", tiles: "Tiles", bars: "Bars" };
     return [
       {
         custom: "section",
@@ -191,6 +200,7 @@ export const statusBarSpec: EditorSpec = {
           {
             ...select("layout", [
               ["chips", "Chips (default)"],
+              ["rotate", "One at a time – they take turns"],
               ["list", "List – icon and text"],
               ["pills", "Pills – equal, in a grid"],
               ["figures", "Figures – name over value"],
@@ -211,41 +221,29 @@ export const statusBarSpec: EditorSpec = {
               ]
             : []),
           grid(
-            ...(chips ? [{ name: "size", label: "Size", helper: "The chips' height – text and icon grow with it", selector: { number: { min: 24, max: 64, mode: "box", unit_of_measurement: "px" } } }] : []),
-            { name: "gap", label: "Gap", selector: { number: { min: 0, max: 40, mode: "box", unit_of_measurement: "px" } } },
+            ...(chips || rotate ? [{ name: "size", label: "Size", helper: "The chips' height – text and icon grow with it", selector: { number: { min: 24, max: 64, mode: "box", unit_of_measurement: "px" } } }] : []),
+            ...(rotate
+              ? [{ ...select("align", ALIGN), label: "Alignment" }]
+              : [{ name: "gap", label: "Gap", selector: { number: { min: 0, max: 40, mode: "box", unit_of_measurement: "px" } } }]),
           ),
+          ...(rotate
+            ? [
+                grid(
+                  { name: "rotate", label: "Each stays (s)", helper: "Default 4", selector: { number: { min: 1.5, max: 60, step: 0.5, mode: "box", unit_of_measurement: "s" } } },
+                  {
+                    ...select("rotate_direction", [
+                      ["up", "Up"],
+                      ["left", "Sideways"],
+                    ]),
+                    label: "Slides",
+                  },
+                ),
+              ]
+            : []),
           ...(chips
             ? [
-                grid({ ...select("align", ALIGN), label: "Alignment" }, { name: "wrap", label: "Wrap to more rows", selector: { boolean: {} } },
-                ),
-                grid(
-                  {
-                    name: "rotate",
-                    label: "One at a time (s)",
-                    helper:
-                      "The next one slides in every this many seconds, in the room of the widest – a dock's status pill. Empty: all at once",
-                    selector: {
-                      number: {
-                        min: 0,
-                        max: 60,
-                        step: 0.5,
-                        mode: "box",
-                        unit_of_measurement: "s",
-                      },
-                    },
-                  },
-                  ...(Number(c.rotate) > 0
-                    ? [
-                        {
-                          ...select("rotate_direction", [
-                            ["up", "Up"],
-                            ["left", "Sideways"],
-                          ]),
-                          label: "Slides",
-                        },
-                      ]
-                    : []),),
-                ...(c.wrap !== false && !(Number(c.rotate) > 0) ? [{ name: "pack", label: "Fill the rows", helper: "Chips reordered so each row is as full as it can be", selector: { boolean: {} } }] : []),
+                grid({ ...select("align", ALIGN), label: "Alignment" }, { name: "wrap", label: "Wrap to more rows", selector: { boolean: {} } }),
+                ...(c.wrap !== false ? [{ name: "pack", label: "Fill the rows", helper: "Chips reordered so each row is as full as it can be", selector: { boolean: {} } }] : []),
               ]
             : []),
         ],
@@ -305,7 +303,7 @@ export const statusBarSpec: EditorSpec = {
             },
           ]
         : []),
-      ...(chips
+      ...(chips || rotate
         ? []
         : [
             {
@@ -352,7 +350,9 @@ export const statusBarSpec: EditorSpec = {
         schema: [
           { ...GLASS_FIELD, group: "Card" },
           { ...TINT_FIELD("glass_tint", "Glass color"), group: "Card" },
-          { ...CONTROL_GLASS_FIELD, group: "Buttons" },
+          ...(rotate ? [] : [{ ...CONTROL_GLASS_FIELD, group: "Buttons" }]),
+          ...(chips ? part("Chips", grid({ ...select("pill_glass", [["", "Control glass (default)"], ...MATERIALS]), label: "Chip material" }, { ...COLOR_FIELD("pill_color"), label: "Chip colour" })) : []),
+          ...(rotate ? part("Capsule", grid({ ...select("pill_glass", [["", "None (default)"], ...MATERIALS]), label: "Capsule material" }, { ...COLOR_FIELD("pill_color"), label: "Capsule colour" })) : []),
           ...(layout === "tiles" ? part("Tiles", { ...select("tile_glass", [["", "Frosted (default)"], ...MATERIALS]), label: "Tile material" }) : []),
           ...(layout === "bars" ? part("Bars", { ...select("bar_glass", [["", "Flat (default)"], ...MATERIALS]), label: "Track material" }) : []),
           ...(layout === "pills"
@@ -375,7 +375,7 @@ export const statusBarSpec: EditorSpec = {
           ...animationsPart(
             c,
             ...(chips && c.wrap !== false && c.pack ? [{ name: "pack_animation", label: "Chips glide to their place", selector: { boolean: {} } }] : []),
-            ...(chips ? [] : [{ name: "animate_count", label: "Numbers count up", helper: "When it shows", selector: { boolean: {} } }]),
+            ...(chips || rotate ? [] : [{ name: "animate_count", label: "Numbers count up", helper: "When it shows", selector: { boolean: {} } }]),
             ...(layout === "bars" || c.ring ? [{ name: "animate_bars", label: "Bars and ring grow", selector: { boolean: {} } }] : []),
           ),
         ],
@@ -440,38 +440,6 @@ export const statusBarSpec: EditorSpec = {
         ]),
         expandable("Actions", actionFields(it)),
         expandable("Visibility and rules", [YAML("visible"), YAML("rules")]),
-      ],
-    },
-  ],
-};
-
-
-export const peopleLocatorSpec: EditorSpec = {
-  defaults: { height: 560, zoom: 16, pitch: 58, max_age_minutes: 60, map_style: "https://tiles.openfreemap.org/styles/liberty" },
-  form: [
-    grid(
-      { name: "height", selector: { number: { min: 300, max: 1000, mode: "box", unit_of_measurement: "px" } } },
-      { name: "max_age_minutes", selector: { number: { min: 1, max: 1440, mode: "box", unit_of_measurement: "min" } } },
-    ),
-    grid(
-      { name: "zoom", selector: { number: { min: 2, max: 19, mode: "box" } } },
-      { name: "pitch", selector: { number: { min: 0, max: 70, mode: "box", unit_of_measurement: "°" } } },
-    ),
-    { name: "title", selector: { text: {} } },
-    { name: "map_style", selector: { text: {} } },
-    expandable("Advanced", [GLASS_FIELD, TINT_FIELD("glass_tint", "Glass color"), CONTROL_GLASS_FIELD, YAML("styles")]),
-  ],
-  lists: [
-    {
-      name: "people",
-      title: "People",
-      label: (person) => person.name ?? shortId(person.entity) ?? "Person",
-      create: () => ({ entity: "" }),
-      item: (person) => [
-        { name: "entity", selector: { entity: { filter: { domain: "person" } } } },
-        { name: "tracker", selector: { entity: { filter: { domain: "device_tracker" } } } },
-        { name: "name", selector: { text: {} } },
-        { name: "picture", selector: { text: {} } },
       ],
     },
   ],
@@ -1290,14 +1258,11 @@ export const dashboardSpec: EditorSpec = {
           form: [{ name: "demo", label: "Run on the made-up demo home", helper: "Every card here shows invented devices; switching them changes nothing in your home. Off: the cards use your entities.", selector: { boolean: {} } }],
           summary: (c) => t(c.demo ? "On" : "Off"),
         },
-        // both need Bubble Card: without it they are not offered, unless already set up
-        { key: "dock", title: "Bottom bar (dock)", blocks: ["dock"], requires: "bubble-card", keep: hasDock, summary: (c) => t(hasDock(c) ? "On" : "Off") },
+        { key: "dock", title: "Bottom bar (dock)", blocks: ["dock"], summary: (c) => t(hasDock(c) ? "On" : "Off") },
         {
           key: "popups",
           title: "Pop-ups",
           blocks: ["popups"],
-          requires: "bubble-card",
-          keep: (c) => !!(c.overlay_source || c.responsive?.mobile?.overlay_source || JSON.stringify(c.overlay ?? []).includes('"pop-up"')),
           summary: (c) =>
             [c.overlay_source?.dashboard ? `${t("from")} ${c.overlay_source.dashboard}` : t("from this dashboard"), c.responsive?.mobile?.overlay_source ? t("other on mobile") : ""]
               .filter(Boolean)
@@ -1456,7 +1421,7 @@ export const scheduleSpec: EditorSpec = {
             ["vertical", "Vertical: a column a day, the hours down (a phone)"],
           ]),
           label: "Week",
-          helper: "Set it for the phone alone under Phone / tablet settings",
+          helper: "For the phone alone: responsive.mobile in the card's YAML",
         },
         ...(c.orientation === "vertical"
           ? [
@@ -2628,7 +2593,7 @@ export const chartSpec: EditorSpec = {
 /** A pop-up's bottom menu in a few words (its section's line). */
 const menuSummary = (c: Record<string, any>) => {
   const m = popupMenu(c);
-  if (m.kind === "pages") return (c.pages as { name?: string }[]).map((p) => p.name ?? "").join(" · ");
+  if (m.kind === "pages" || m.kind === "dots") return (c.pages as { name?: string }[]).map((p) => p.name ?? "").join(" · ");
   if (m.kind === "popups") return m.popups.map((p) => p.name || p.hash).join(" · ");
   if (m.kind === "periods") return m.periods.map((k) => t(k[0].toUpperCase() + k.slice(1))).join(" · ");
   if (m.kind === "buttons") return m.buttons.map((b) => b.name).join(" · ");
@@ -2702,6 +2667,7 @@ export const popupSpec: EditorSpec = {
           ...select("bottom_menu", [
             ["off", "Nothing of its own (the dock as it is)"],
             ["pages", "Its pages"],
+            ["dots", "Its pages as dots on its button"],
             ["periods", "Periods: Day, Week, Month, Year"],
             ["popups", "Other pop-ups (switches between them)"],
             ["buttons", "Buttons of its own (e.g. its cameras)"],
@@ -2710,7 +2676,8 @@ export const popupSpec: EditorSpec = {
           ]),
           label: "The dock shows",
         },
-        ...(c.bottom_menu === "pages" && !c.pages?.length ? [{ custom: "hint", text: "Add its pages under Pages above." }] : []),
+        ...((c.bottom_menu === "pages" || c.bottom_menu === "dots") && !c.pages?.length ? [{ custom: "hint", text: "Add its pages under Pages above." }] : []),
+        ...(c.bottom_menu === "dots" ? [{ custom: "hint", text: "The dock keeps its buttons: a tap on the open one again turns to the next page. On a phone the pages show by name." }] : []),
         ...(c.bottom_menu === "periods"
           ? [
               {
@@ -3895,6 +3862,10 @@ export const thermostatSpec: EditorSpec = {
   },
 };
 
+/** The player right in another card's sidebar shows Player, Play together and Library as its tabs (glass-media's _tabbed). */
+const mediaTabbed = (c: Record<string, any>, place?: CardPlace): boolean =>
+  place === "sidebar" && (c.layout ?? "card") === "card" && c.show !== "library" && c.speaker_panel !== "menu" && (c.sidebar_tabs ?? c.show !== "player");
+
 export const mediaSpec: EditorSpec = {
   parts: MEDIA_PARTS,
   lists: [
@@ -3937,13 +3908,29 @@ export const mediaSpec: EditorSpec = {
       ],
     },
   ],
-  defaults: { layout: "card", show: "all", art_background: true, speakers: true, speaker_panel: "sidebar", sidebar_tabs: true, library: true, library_layout: "sheet", library_close: 8, visualizer: true, clock: true, follow_playing: true },
-  form: (c) => {
+  sidebarSections: ["controls"],
+  // what the card does with a setting left out – some of it depends on where it sits and on its other settings
+  defaults: (c, place) => ({
+    layout: "card", show: "all", art_background: true, speakers: true, speaker_panel: "sidebar", library: true, library_layout: "sheet", library_close: 8, visualizer: true, clock: true, follow_playing: true, volume_bar: "row",
+    sidebar_tabs: c.show !== "player",
+    sidebar_player: c.layout === "tile",
+    sidebar_library: mediaTabbed(c, place) || c.show === "player",
+  }),
+  form: (c, _hass, place) => {
     const tile = c.layout === "tile";
     const screen = c.layout === "screen";
     const show = tile || screen ? "player" : (c.show ?? "all");
     const hasPlayer = show !== "library";
-    const hasLibrary = !tile && !screen && (show === "library" || (show === "all" && c.library !== false));
+    // its speakers and library open in the sidebar (not a menu over the card; the screen has none)
+    const sb = c.speaker_panel !== "menu" && !screen;
+    // in another card's sidebar: Player, Play together and Library are its tabs
+    const tabbed = mediaTabbed(c, place);
+    const sbPlayer = sb && !tabbed && (c.sidebar_player ?? tile);
+    const sbLibrary = sb && (tabbed ? c.library !== false && c.sidebar_library !== false : (c.sidebar_library ?? c.show === "player"));
+    // a library of the card's own: a sheet over the player, below it, or alone
+    const ownLibrary = !tile && !screen && !tabbed && (show === "library" || (show === "all" && c.library !== false));
+    const below = ownLibrary && show === "all" && c.library_layout === "below";
+    const more = new Set([c.entity, ...(c.entities ?? [])].filter(Boolean)).size > 1;
     return [
       {
         custom: "section",
@@ -3958,12 +3945,16 @@ export const mediaSpec: EditorSpec = {
             helper: "It shows the one playing; a tap on the player's name picks another",
             selector: { entity: { domain: "media_player", multiple: true } },
           },
-          {
-            name: "follow_playing",
-            label: "Move to the one playing",
-            helper: "Off: always the player above – another one only while you picked it",
-            selector: { boolean: {} },
-          },
+          ...(more
+            ? [
+                {
+                  name: "follow_playing",
+                  label: "Move to the one playing",
+                  helper: "Off: always the player above – another one only while you picked it",
+                  selector: { boolean: {} },
+                },
+              ]
+            : []),
           grid(
             { name: "name", label: "Name", selector: { text: {} } },
             {
@@ -3997,15 +3988,13 @@ export const mediaSpec: EditorSpec = {
               ]),
         ],
       },
-      ...(hasPlayer
-        ? [
             {
               custom: "section",
               key: "controls",
               title: "Controls",
               schema: [
-                { name: "speakers", label: "Speakers to group", helper: "The button by the volume: speakers of the same kind to play along", selector: { boolean: {} } },
-                ...(tile
+                // (the tile has no menu of its own: only to get back from one)
+                ...(screen || (tile && sb)
                   ? []
                   : [
                       {
@@ -4017,51 +4006,55 @@ export const mediaSpec: EditorSpec = {
                         helper: "Where the players to pick and the speakers to group show",
                       },
                     ]),
-                ...(c.speaker_panel === "menu" || screen
-                  ? []
-                  : [
+                // right in another card's sidebar: its tabs there (the player or the library alone has none by itself)
+                ...(sb && place === "sidebar" && !tile && show !== "library"
+                  ? [
+                      {
+                        name: "sidebar_tabs",
+                        label: "Tabs in a sidebar",
+                        helper: "The player is the first tab, the ones switched on below come after it. Off: the player without tabs",
+                        selector: { boolean: {} },
+                      },
+                    ]
+                  : []),
+                ...(sb && !tabbed && !tile
+                  ? [
+                      {
+                        name: "sidebar_player",
+                        label: "Player in the sidebar",
+                        helper: "A tab with the whole player: the cover, seeking, previous and next, the volume",
+                        selector: { boolean: {} },
+                      },
+                    ]
+                  : []),
+                ...(sb
+                  ? [{ name: "speakers", label: "Play together in the sidebar", helper: "A tab with the speakers of the same kind to play along", selector: { boolean: {} } }]
+                  : screen || tile || show === "library"
+                    ? []
+                    : [{ name: "speakers", label: "Speakers to group", helper: "The button by the volume: speakers of the same kind to play along", selector: { boolean: {} } }]),
+                ...(sb
+                  ? [
+                      {
+                        // (`library: false` takes the tab away too: that one is switched then)
+                        name: tabbed && c.library === false ? "library" : "sidebar_library",
+                        label: "Library in the sidebar",
+                        helper: tabbed || tile || !hasPlayer ? "A tab with the player's playlists, albums and artists" : "A tab with the player's playlists, albums and artists – a tap on the player opens it",
+                        selector: { boolean: {} },
+                      },
                       {
                         ...select("sidebar_tab", [
                           ["", "Automatic"],
-                          ...((c.sidebar_player ?? tile) || (!tile && show === "all" && c.sidebar_tabs !== false) ? ([["player", "Player"]] as [string, string][]) : []),
-                          ["play", "Speakers"],
+                          ...(tabbed || sbPlayer ? ([["player", "Player"]] as [string, string][]) : []),
+                          ...(!tabbed || more ? ([["play", "Speakers"]] as [string, string][]) : []),
                           ...(c.speakers === false ? [] : ([["group", "Play together"]] as [string, string][])),
-                          // (in another card's sidebar the library is a tab by default)
-                          ...((c.sidebar_library ?? (c.show === "player" || (!tile && show === "all" && c.library !== false && c.sidebar_tabs !== false))) ? ([["library", "Library"]] as [string, string][]) : []),
+                          ...(sbLibrary ? ([["library", "Library"]] as [string, string][]) : []),
                         ]),
                         label: "Sidebar opens on",
-                        helper: "The tab shown first. Automatic: Player where there is one, Library after a tap on the player, else Speakers",
+                        helper: tabbed ? "The tab shown first. Automatic: Player" : "The tab shown first. Automatic: Player where there is one, Library after a tap on the player, else Speakers",
                       },
-                      // the tile always has it: its pill can't skip or seek
-                      ...(tile
-                        ? []
-                        : [
-                            {
-                              name: "sidebar_player",
-                              label: "Player in the sidebar",
-                              helper: "A tab with the whole player: the cover, seeking, previous and next, the volume",
-                              selector: { boolean: {} },
-                            },
-                          ]),
-                      {
-                        name: "sidebar_library",
-                        label: "Library in the sidebar",
-                        helper: "A third tab beside Speakers and Play together: the player's library – a tap on the player opens it. Default: on with the player alone",
-                        selector: { boolean: {} },
-                      },
-                      // the player or the library alone: no tabs by themselves
-                      ...(tile || c.show === "player" || c.show === "library"
-                        ? []
-                        : [
-                            {
-                              name: "sidebar_tabs",
-                              label: "Tabs in a sidebar",
-                              helper: "Opened in another card's sidebar (a speaker's tile): Player, Play together and Library as its tabs",
-                              selector: { boolean: {} },
-                            },
-                          ]),
-                    ]),
-                ...(tile
+                    ]
+                  : []),
+                ...(tile || !hasPlayer
                   ? []
                   : [
                       {
@@ -4071,17 +4064,19 @@ export const mediaSpec: EditorSpec = {
                         selector: { boolean: {} },
                       },
                     ]),
-                {
-                  name: "media_keys",
-                  label: "Keyboard media keys",
-                  helper: "Play / pause, next and previous on a computer's keyboard play on this player – also with the window minimised or the pop-up closed. The tab plays silence for it (a speaker on the tab); after loading, one click on the page",
-                  selector: { boolean: {} },
-                },
+                ...(hasPlayer
+                  ? [
+                      {
+                        name: "media_keys",
+                        label: "Keyboard media keys",
+                        helper: "Play / pause, next and previous on a computer's keyboard play on this player – also with the window minimised or the pop-up closed. The tab plays silence for it (a speaker on the tab); after loading, one click on the page",
+                        selector: { boolean: {} },
+                      },
+                    ]
+                  : []),
               ],
             },
-          ]
-        : []),
-      ...(tile || screen || show === "player"
+      ...(!sbLibrary && (tile || screen || tabbed || show === "player")
         ? []
         : [
             {
@@ -4089,7 +4084,7 @@ export const mediaSpec: EditorSpec = {
               key: "library",
               title: "Library",
               schema: [
-                ...(show === "all"
+                ...(show === "all" && !tabbed
                   ? [
                       {
                         name: "library",
@@ -4099,7 +4094,7 @@ export const mediaSpec: EditorSpec = {
                       },
                     ]
                   : []),
-                ...(show === "all" && c.library !== false
+                ...(show === "all" && ownLibrary
                   ? [
                       grid(
                         {
@@ -4109,16 +4104,20 @@ export const mediaSpec: EditorSpec = {
                           ]),
                           label: "Library layout",
                         },
-                        {
-                          name: "library_close",
-                          label: "Hide the library after",
-                          helper: "Opened while something plays (0 = it stays open)",
-                          selector: { number: { min: 0, max: 120, mode: "box", unit_of_measurement: "s" } },
-                        },
+                        ...(below
+                          ? []
+                          : [
+                              {
+                                name: "library_close",
+                                label: "Hide the library after",
+                                helper: "Opened while something plays (0 = it stays open)",
+                                selector: { number: { min: 0, max: 120, mode: "box", unit_of_measurement: "s" } },
+                              }
+                            ]),
                       ),
                     ]
                   : []),
-                ...(hasLibrary
+                ...(ownLibrary || sbLibrary
                   ? [
                       {
                         name: "library_from",
@@ -4190,7 +4189,8 @@ export const mediaSpec: EditorSpec = {
                 label: "Play button colour",
                 helper: "Default: graphite by day, light at night", },
             ),
-            ...(screen || c.layout === "tile"
+            // (upright only beside a player of its own height: not with the library below it, nor filling the screen)
+            ...(screen || tile || !hasPlayer || below || c.fill_height
               ? []
               : [
                   { ...select("volume_bar", [["row", "Under the player"], ["vertical", "Upright at the right"]]), label: "Volume bar", helper: "Upright: not on a phone, where the card stacks" },
@@ -4216,7 +4216,7 @@ export const mediaSpec: EditorSpec = {
                       )
                     : []),
                 ]),
-            ...(c.speaker_panel === "menu"
+            ...(!sb
               ? []
               : part(
                   "Speaker tiles",
@@ -4228,7 +4228,7 @@ export const mediaSpec: EditorSpec = {
           ),
         ],
       },
-      ...(hasPlayer && c.speaker_panel !== "menu"
+      ...(sb
         ? [
             {
               custom: "section",
@@ -4267,7 +4267,11 @@ export const mediaSpec: EditorSpec = {
             },
           ]
         : []),
-      ...(hasPlayer ? [{ custom: "section", key: "actions", title: "Actions", schema: actionFields(c, ["tap_action", "hold_action"]) }] : []),
+      ...(hasPlayer ? [{ custom: "section", key: "actions", title: "Actions", schema: [
+              // the visualizer takes the cover's tap: the tap action is left with the icon of a player at rest
+              ...(!tile && c.visualizer !== false ? [{ custom: "hint", text: screen ? "A tap on the cover shows the visualizer – switch it off in Controls to use a tap action." : "While something plays, a tap on the cover shows the visualizer – the tap action works only with nothing playing. Switch the visualizer off in Controls to use it always." }] : []),
+              ...actionFields(c, screen && c.visualizer !== false ? ["hold_action"] : ["tap_action", "hold_action"]),
+            ] }] : []),
       {
         custom: "section",
         key: "advanced",
@@ -4278,6 +4282,340 @@ export const mediaSpec: EditorSpec = {
       },
     ];
   },
+};
+
+/** The clock's weights, as numbers (the glass digits take any). */
+const DIGIT_WEIGHTS: [string, string][] = ["100", "200", "300", "400", "500", "600", "700", "800", "900"].map((w) => [w, w]);
+
+export const screensaverSpec: EditorSpec = {
+  parts: SCREENSAVER_PARTS,
+  // its background is its own (colour, gradient, picture)
+  noGlass: true,
+  defaults: (c) => ({
+    layout: "flip", appearance: "auto", fill_height: true, height: 260, size: c.layout === "glass" ? 80 : 100, number_size: 100, direction: "auto", seconds: "none",
+    date: c.layout === "glass" ? "none" : "panels", date_style: "long", date_size: (c.date ?? "panels") === "panels" && c.layout !== "glass" ? 6 : 14, date_gap: c.layout === "glass" && !c.panel ? 14 : 8, date_align: "center", shift: !!c.fullscreen,
+    background: c.layout === "glass" ? "radial" : "color", background_angle: 160, image_dim: 20, dim: 0, panel_opacity: 100, panel_radius: 7, number_weight: "600", animate_number: "melt",
+    music_delay: 30, clock: true, visualizer: true, follow_playing: true, animations: true,
+    number_tint: 55, transition: "fade", transition_time: 1.2, sensors_position: "bottom", sensors_direction: "auto", sensors_size: 3.5, sensors_gap: c.sensors_glass && c.sensors_glass !== "none" ? 60 : 140, sensors_on_player: false,
+  }),
+  adjust: (next, prev) => {
+    const out = { ...next };
+    // the weights as numbers
+    for (const k of ["number_weight", "morph_weight"]) if (typeof out[k] === "string" && out[k] !== "") out[k] = Number(out[k]);
+    // what the other clock doesn't have
+    if (out.layout !== prev.layout && out.layout === "glass" && out.date === "panels") out.date = undefined;
+    // small on the panels and beside the clock are different sizes: start from the default
+    const small = (x: Record<string, any>) => (x.date ?? "panels") === "panels" && x.layout !== "glass";
+    if (small(out) !== small(prev)) out.date_size = undefined;
+    return out;
+  },
+  normalize: (c) => ({
+    ...c,
+    ...(c.number_weight ? { number_weight: String(c.number_weight) } : {}),
+    ...(c.morph_weight ? { morph_weight: String(c.morph_weight) } : {}),
+    // HA's media picker keeps a picture as an object
+    ...(typeof c.image === "string" && c.image ? { image: { media_content_id: c.image, media_content_type: "image/jpeg", metadata: {} } } : {}),
+  }),
+  form: (c) => {
+    const mat = (key: string, label: string, def = "Default") => ({ ...select(key, [["", def], ...MATERIALS]), label });
+    const pct = (name: string, label: string, min: number, max: number, helper?: string) => ({ name, label, ...(helper ? { helper } : {}), selector: { number: { min, max, step: 1, mode: "slider", unit_of_measurement: "%" } } });
+    const player = c.layout === "player";
+    const glass = c.layout === "glass";
+    const flip = !player && !glass;
+    const date = c.date ?? (glass ? "none" : "panels");
+    const outside = c.date === "above" || c.date === "below";
+    const panels = flip || !!c.panel;
+    const bg = c.background ?? (glass ? "radial" : "color");
+    const playerShown = player || !!c.music;
+    const sensors = !!c.sensors?.length;
+    const glassDigits = !c.number_glass || c.number_glass === "liquid-gl" || c.number_glass === "dark-liquid-gl";
+    return [
+      {
+        custom: "section",
+        key: "screensaver",
+        title: "Screensaver",
+        open: true,
+        schema: [
+          {
+            ...select("layout", [
+              ["flip", "Flip clock"],
+              ["glass", "Liquid glass clock"],
+              ["player", "Media player"],
+            ]),
+            label: "Layout",
+            helper: "",
+          },
+          {
+            name: "fullscreen",
+            label: "Fullscreen",
+            helper: "Over Home Assistant's header and sidebar too. A touch shows a cross that closes it, on a computer Esc does. Off while you edit the dashboard.",
+            selector: { boolean: {} },
+          },
+          grid(
+            { name: "fill_height", label: "Fill the screen's height", helper: "Off: a card of its own height", selector: { boolean: {} } },
+            ...(c.fill_height === false ? [{ name: "height", selector: { number: { min: 80, max: 2000, mode: "box", unit_of_measurement: "px" } } }] : []),
+          ),
+          { ...select("appearance", [["auto", "Follow the dashboard or the HA theme"], ["sun", "By the sun (dark at night)"], ["light", "Always light"], ["dark", "Always dark"]]), label: "Day / night", helper: "When the night look is used – set it in Appearance, At night" },
+        ],
+      },
+      ...(player
+        ? []
+        : [
+            {
+              custom: "section",
+              key: "clock",
+              title: "Clock",
+              open: true,
+              schema: [
+                pct("size", "Clock size", 10, 100, "Of the largest that fits the screen"),
+                ...(panels ? [pct("number_size", "Digits in the panels", 30, 120, "100 %: as large as their panel allows")] : []),
+                { custom: "spot", name: "position", label: "Position on the screen", default: "middle", compact: true, helper: "The clock with its date" },
+                grid(
+                  {
+                    ...select("seconds", [
+                      ["none", "None"],
+                      ["small", "Small, beside the minutes"],
+                      ["panel", "As big as the minutes"],
+                    ]),
+                    label: "Seconds",
+                  },
+                  {
+                    ...select("direction", [
+                      ["auto", "Automatic by the screen"],
+                      ["row", "Side by side"],
+                      ["column", "Hours above minutes"],
+                    ]),
+                    label: "Direction",
+                  },
+                ),
+                ...(glass
+                  ? [
+                      { name: "panel", label: "Panels behind the digits", helper: "As the flip clock has", selector: { boolean: {} } },
+                      ...(glassDigits
+                        ? [
+                            {
+                              ...select("animate_number", [
+                                ["melt", "Melt (default)"],
+                                ["roll", "Roll over"],
+                                ["none", "None"],
+                              ]),
+                              label: "Digits changing",
+                              helper: "Melt: the glass flows into the next digit",
+                            },
+                          ]
+                        : []),
+                    ]
+                  : []),
+                { name: "shift", label: "Move a little every minute", helper: "Nothing burns into the display", selector: { boolean: {} } },
+              ],
+            },
+            {
+              custom: "section",
+              key: "date",
+              title: "Date",
+              schema: [
+                grid(
+                  {
+                    ...select("date", [
+                      ...(flip ? ([["panels", "Small, on the panels"]] as [string, string][]) : []),
+                      ["above", "Above the clock"],
+                      ["below", "Below the clock"],
+                      ["none", "None"],
+                    ]),
+                    label: "Date",
+                  },
+                  ...(outside
+                    ? [
+                        {
+                          ...select("date_style", [
+                            ["long", "Long – with the weekday"],
+                            ["numeric", "Numeric"],
+                          ]),
+                          label: "Date format",
+                          helper: "In the language and format of your Home Assistant profile",
+                        },
+                        {
+                          ...select("date_align", [
+                            ["left", "Left"],
+                            ["center", "Center"],
+                            ["right", "Right"],
+                          ]),
+                          label: "Date alignment",
+                          helper: "Across the clock's width",
+                        },
+                      ]
+                    : []),
+                ),
+                ...(date !== "none" ? [pct("date_size", "Date size", 2, date === "panels" ? 10 : 60, "Of the clock's height")] : []),
+                ...(outside ? [pct("date_gap", "Distance from the clock", 0, 100, "Of the clock's height")] : []),
+              ],
+            },
+          ]),
+      {
+        custom: "section",
+        key: "player",
+        title: "Media player",
+        open: player,
+        schema: [
+          ...(player ? [] : [{ name: "music", label: "Show the player while music plays", helper: "It takes the clock's place", selector: { boolean: {} } }]),
+          ...(playerShown
+            ? [
+                { name: "entity", label: "Player", selector: { entity: { domain: "media_player" } } },
+                { name: "entities", label: "More players", helper: "The one playing shows", selector: { entity: { domain: "media_player", multiple: true } } },
+                grid(
+                  { name: "follow_playing", label: "Move to the one playing", selector: { boolean: {} } },
+                  { name: "clock", label: "Time and date", selector: { boolean: {} } },
+                  { name: "visualizer", label: "Visualizer", helper: "A tap on the cover shows its colours moving to the music", selector: { boolean: {} } },
+                  ...(player ? [] : [{ name: "music_delay", label: "Clock comes back after", helper: "After a pause this long; within 3 s when nothing is left to play", selector: { number: { min: 0, max: 3600, mode: "box", unit_of_measurement: "s" } } }]),
+                ),
+                ...(player
+                  ? []
+                  : [
+                      grid(
+                        {
+                          ...select("transition", [
+                            ["fade", "Fade – one into the other"],
+                            ["black", "Through black"],
+                            ["none", "None"],
+                          ]),
+                          label: "Clock and player change",
+                        },
+                        ...((c.transition ?? "fade") === "none" ? [] : [{ name: "transition_time", label: "Takes", selector: { number: { min: 0.2, max: 5, step: 0.1, mode: "box", unit_of_measurement: "s" } } }]),
+                      ),
+                    ]),
+              ]
+            : []),
+        ],
+      },
+      {
+        custom: "section",
+        key: "sensors",
+        title: "Sensors",
+        secondary: sensors ? `${c.sensors.length}` : "Optional",
+        schema: [
+          { custom: "hint", text: "Values shown with the clock – the temperature outside, the power, what the doors say." },
+          { custom: "list", list: "sensors" },
+          ...(sensors
+            ? [
+                { custom: "spot", name: "sensors_position", label: "Position on the screen", default: "bottom", compact: true, helper: player ? "" : "In the middle: right under the clock" },
+                grid(
+                  {
+                    ...select("sensors_direction", [
+                      ["auto", "Automatic by the place"],
+                      ["row", "Side by side"],
+                      ["column", "Under each other"],
+                    ]),
+                    label: "Direction",
+                  },
+                  ...(!player && c.music ? [{ name: "sensors_on_player", label: "Over the player too", selector: { boolean: {} } }] : []),
+                ),
+                { ...pct("sensors_size", "Size", 1, 12, "Of the screen's shorter side"), selector: { number: { min: 1, max: 12, step: 0.5, mode: "slider", unit_of_measurement: "%" } } },
+                pct("sensors_gap", "Gap", 0, 400, "Of their text's size"),
+              ]
+            : []),
+        ],
+      },
+      {
+        custom: "section",
+        key: "look",
+        title: "Look",
+        schema: [
+          ...(player
+            ? []
+            : part(
+                "Background",
+                {
+                  ...select("background", [
+                    ["color", "One colour"],
+                    ["linear", "Gradient – linear"],
+                    ["radial", "Gradient – from the middle"],
+                    ["image", "Picture"],
+                    ["none", "None – the dashboard shows through"],
+                  ]),
+                  label: "Background",
+                },
+                // (named here, not by the probe: a picture has no colour of its own)
+                ...(bg === "color" || bg === "linear" || bg === "radial" ? [{ ...COLOR_FIELD("background_color"), label: bg === "color" ? "Background colour" : bg === "radial" ? "Colour in the middle" : "First colour" }] : []),
+                ...(bg === "linear" || bg === "radial" ? [{ ...COLOR_FIELD("background_color_2"), label: bg === "radial" ? "Colour at the edges" : "Second colour" }] : []),
+                ...(bg === "linear" ? [{ name: "background_angle", label: "Direction", selector: { number: { min: 0, max: 360, step: 5, mode: "slider", unit_of_measurement: "°" } } }] : []),
+                ...(bg === "image" ? [{ name: "image", label: "Picture", helper: "Upload one, pick it in the media library or enter its address, e.g. /local/wallpapers/night.jpg", selector: { media: { accept: ["image/*"], image_upload: true, clearable: true, hide_content_type: true } } }, pct("image_dim", "Darken the picture", 0, 90)] : []),
+              )),
+          ...part("Background", pct("dim", "Dim the whole screen", 0, 95, "For the night: set it under At night")),
+          ...(player
+            ? []
+            : part(
+                "Digits",
+                ...(glass ? [{ ...mat("number_glass", "Digits material", "Default (liquid glass)"), helper: "Liquid glass (WebGL): rods of glass bent into the digits; any other: plain digits" }] : []),
+                { ...COLOR_FIELD("number_color"), label: "Digits colour" },
+                ...(glass && glassDigits && c.number_color && c.number_color !== "none" ? [pct("number_tint", "Colour strength", 5, 100, "Low: a light tint in the glass")] : []),
+                ...(glass
+                  ? [
+                      grid(
+                        { ...select("number_weight", DIGIT_WEIGHTS), label: "Weight at rest" },
+                        ...(glassDigits && (c.animate_number ?? "melt") === "melt" ? [{ ...select("morph_weight", [["", "As at rest"], ...DIGIT_WEIGHTS]), label: "Weight while changing", helper: "Half-way from one digit to the next" }] : []),
+                      ),
+                    ]
+                  : []),
+              )),
+          ...(player || !panels
+            ? []
+            : part("Panels", mat("panel_glass", "Panels material", "Default (plain colour)"), { ...COLOR_FIELD("panel_color"), label: "Panels colour" }, pct("panel_opacity", "Panels opacity", 0, 100), pct("panel_radius", "Rounded corners", 0, 40))),
+          ...(player || date === "none" && (c.seconds ?? "none") !== "small"
+            ? []
+            : part("Date", ...(outside ? [mat("date_glass", "Date material", "None")] : []), { ...COLOR_FIELD("date_color"), label: "Date and small seconds colour" })),
+          ...(sensors
+            ? part(
+                "Sensors",
+                { ...mat("sensors_glass", "Pill material", "None (default)"), helper: "None: the text alone" },
+                ...(c.sensors_glass && c.sensors_glass !== "none" ? [{ ...COLOR_FIELD("sensors_color"), label: "Pill colour" }] : []),
+                { ...COLOR_FIELD("sensors_text_color"), label: "Text colour" },
+              )
+            : []),
+          ...(playerShown
+            ? part(
+                "Player",
+                { ...mat("controls_glass", "Buttons and bars material") },
+                { ...COLOR_FIELD("controls_color"), label: "Buttons colour" },
+                { ...COLOR_FIELD("accent_color"), label: "Bars' fill colour", helper: "Default: the cover's colour" },
+                { ...COLOR_FIELD("play_color"), label: "Play button colour" },
+              )
+            : []),
+          ...(c.fullscreen ? part("Close button", mat("close_glass", "Close button material", "Default (dark glass)"), { ...COLOR_FIELD("close_color"), label: "Close button colour" }) : []),
+          ...animationsPart(c),
+        ],
+      },
+      ...(player ? [] : [{ custom: "section", key: "actions", title: "Actions", schema: actionFields(c, ["tap_action"]) }]),
+      { custom: "section", key: "advanced", title: "Advanced", schema: [YAML("styles")] },
+    ];
+  },
+  lists: [
+    {
+      name: "sensors",
+      title: "Sensors",
+      label: (it) => it.name ?? it.text ?? shortId(it.entity) ?? "Sensor",
+      create: () => ({ entity: "" }),
+      defaults: { hide_unavailable: true, format: "state" },
+      item: () => [
+        { name: "entity", selector: { entity: {} } },
+        grid({ name: "name", label: "Name", helper: "Before the value", selector: { text: {} } }, { name: "icon", helper: "none: without one", selector: { icon: {} } }),
+        grid(
+          select("format", [
+            ["state", "State (default)"],
+            ["number", "Number"],
+            ["power", "Power W/kW"],
+            ["energy", "Energy Wh/kWh"],
+            ["data_rate", "Speed kB/s, MB/s"],
+            ["duration", "Duration"],
+            ["none", "Icon only"],
+          ]),
+          { name: "text", selector: { text: {} } },
+        ),
+        grid({ name: "precision", selector: { number: { min: 0, max: 4, mode: "box" } } }, { name: "unit", selector: { text: {} } }),
+        grid({ ...COLOR_FIELD("color"), label: "Icon colour" }, { name: "hide_unavailable", selector: { boolean: {} } }),
+        expandable("Visibility and rules", [YAML("visible"), YAML("rules")]),
+      ],
+    },
+  ],
 };
 
 export const lightSpec: EditorSpec = {
@@ -4447,86 +4785,6 @@ function scenesOf(c: any): number {
   return (c.scenes ?? []).length + (c.lights ?? []).reduce((n: number, l: any) => n + (l.scenes ?? []).length, 0);
 }
 
-
-export const gasBoilerSpec: EditorSpec = {
-  parts: HEAT_PUMP_PARTS,
-  defaults: { show_animation: true, show_modes: true, show_gas: true },
-  form: [
-    {
-      custom: "section",
-      key: "main",
-      title: "Gas boiler",
-      open: true,
-      schema: [
-        { name: "name", selector: { text: {} } },
-      ],
-    },
-    {
-      custom: "section",
-      key: "show",
-      title: "Show",
-      schema: [
-        grid({ name: "show_animation", label: "Animation", selector: { boolean: {} } }, { name: "show_modes", label: "Modes (visual)", selector: { boolean: {} } }),
-        { name: "show_gas", label: "Gas counter", selector: { boolean: {} } },
-      ],
-    },
-    {
-      custom: "section",
-      key: "entities",
-      title: "Entities",
-      secondary: "Optional",
-      schema: [
-        { custom: "hint", text: "Gas boiler: map real entities only. Pump/flow/pressure/return/DHW not available unless you have real sensors. Modes are visual placeholders (no service calls)." },
-        {
-          type: "expandable",
-          name: "entities",
-          title: "Boiler / demand",
-          schema: [
-            { name: "boiler_switch", label: "Boiler relay/switch", selector: { entity: { domain: ["switch","input_boolean","binary_sensor"] } } },
-            { name: "demand", label: "Heating demand (any)", selector: { entity: { domain: ["binary_sensor","input_boolean","sensor"] } } },
-            { name: "blocked", label: "Manual block", selector: { entity: { domain: ["input_boolean","binary_sensor","switch"] } } },
-            { name: "manual_hold", label: "Manual hold", selector: { entity: { domain: ["input_boolean","binary_sensor","switch"] } } },
-            { name: "pump", label: "Pump/circulation (only if real)", selector: { entity: { domain: ["binary_sensor","switch","sensor"] } } },
-            { name: "runtime_today", label: "Runtime today (h)", selector: { entity: { domain: ["sensor","input_number"] } } },
-          ],
-        },
-        {
-          type: "expandable",
-          name: "entities",
-          title: "Temperatures",
-          schema: [
-            { name: "outside", label: "Outside temperature", selector: { entity: { domain: "sensor" } } },
-            { name: "indoor", label: "Indoor average temperature", selector: { entity: { domain: "sensor" } } },
-          ],
-        },
-        {
-          type: "expandable",
-          name: "entities",
-          title: "Gas counter",
-          schema: [
-            { name: "gas_m3_total", label: "Gas total (m³)", selector: { entity: { domain: "sensor" } } },
-            { name: "gas_kwh_total", label: "Gas total (kWh)", selector: { entity: { domain: "sensor" } } },
-            { name: "gas_m3_day", label: "Gas day (m³)", selector: { entity: { domain: "sensor" } } },
-            { name: "gas_kwh_day", label: "Gas day (kWh)", selector: { entity: { domain: "sensor" } } },
-            { name: "gas_cost_day", label: "Gas cost day (€)", selector: { entity: { domain: "sensor" } } },
-            { name: "gas_m3_month", label: "Gas month (m³)", selector: { entity: { domain: "sensor" } } },
-            { name: "gas_kwh_month", label: "Gas month (kWh)", selector: { entity: { domain: "sensor" } } },
-            { name: "gas_cost_month", label: "Gas cost month (€)", selector: { entity: { domain: "sensor" } } },
-          ],
-        },
-      ],
-    },
-    {
-      custom: "section",
-      key: "colors",
-      title: "Colours",
-      schema: [
-        grid({ name: "outside_color", label: "Outside", selector: { text: {} } }, { name: "heating_color", label: "Heating", selector: { text: {} } }),
-        grid({ name: "gas_color", label: "Gas", selector: { text: {} } }, { name: "idle_color", label: "Idle", selector: { text: {} } }),
-      ],
-    },
-  ],
-};
 export const heatPumpSpec: EditorSpec = {
   parts: HEAT_PUMP_PARTS,
   defaults: { show_animation: true, show_modes: true, show_dhw_setpoint: true, show_settings: true },
@@ -4781,13 +5039,6 @@ const CHOICE: Schema[] = [
 const TILT_CHOICE: Schema[] = [
   grid({ name: "name", selector: { text: {} } }, { name: "icon", helper: "Empty = the slats drawn as this tilt sets them", selector: { icon: {} } }),
   ...CHOICE.slice(1),
-];
-
-/** The quick tilts a blind has when none are set: shut, half, open. */
-export const defaultTilts = () => [
-  { name: tr("Close"), value: 0 },
-  { name: tr("Half"), value: 50 },
-  { name: tr("Open"), value: 100 },
 ];
 
 /** An element's own material (core/materials). */
@@ -5574,7 +5825,7 @@ export const dockSpec: EditorSpec = {
               schema: [
                 {
                   custom: "hint",
-                  text: "A card in a capsule of its own after the buttons – e.g. a status bar with “One at a time” (rotate: 4): secured, the power, one after another. Delete it to remove the pill.",
+                  text: "A card in a capsule of its own after the buttons – e.g. a status bar with the layout “One at a time” (layout: rotate): secured, the power, one after another. Delete it to remove the pill.",
                 },
                 { ...YAML("status"), label: "Status card" },
                 { ...YAML("mobile_status"), label: "Status card on a phone" },
@@ -6024,6 +6275,117 @@ export const notificationsSpec: EditorSpec = {
         grid({ name: "name", selector: { text: {} } }, { name: "id", helper: "What messages send as category", selector: { text: {} } }),
         grid({ name: "icon", selector: { icon: {} } }, COLOR_FIELD("color")),
         { ...POPUP_LINK("link"), helper: "A tap on its messages goes there – those with no link of their own" },
+      ],
+    },
+  ],
+};
+
+export const peopleLocatorSpec: EditorSpec = {
+  defaults: { height: 560, zoom: 16, pitch: 58, max_age_minutes: 60, map_style: "https://tiles.openfreemap.org/styles/liberty" },
+  form: [
+    grid(
+      { name: "height", selector: { number: { min: 300, max: 1000, mode: "box", unit_of_measurement: "px" } } },
+      { name: "max_age_minutes", selector: { number: { min: 1, max: 1440, mode: "box", unit_of_measurement: "min" } } },
+    ),
+    grid(
+      { name: "zoom", selector: { number: { min: 2, max: 19, mode: "box" } } },
+      { name: "pitch", selector: { number: { min: 0, max: 70, mode: "box", unit_of_measurement: "°" } } },
+    ),
+    { name: "title", selector: { text: {} } },
+    { name: "map_style", selector: { text: {} } },
+    expandable("Advanced", [GLASS_FIELD, TINT_FIELD("glass_tint", "Glass color"), CONTROL_GLASS_FIELD, YAML("styles")]),
+  ],
+  lists: [
+    {
+      name: "people",
+      title: "People",
+      label: (person) => person.name ?? shortId(person.entity) ?? "Person",
+      create: () => ({ entity: "" }),
+      item: (person) => [
+        { name: "entity", selector: { entity: { filter: { domain: "person" } } } },
+        { name: "tracker", selector: { entity: { filter: { domain: "device_tracker" } } } },
+        { name: "name", selector: { text: {} } },
+        { name: "picture", selector: { text: {} } },
+      ],
+    },
+  ],
+};
+
+export const gasBoilerSpec: EditorSpec = {
+  parts: HEAT_PUMP_PARTS,
+  defaults: { show_animation: true, show_modes: true, show_gas: true },
+  form: [
+    {
+      custom: "section",
+      key: "main",
+      title: "Gas boiler",
+      open: true,
+      schema: [
+        { name: "name", selector: { text: {} } },
+      ],
+    },
+    {
+      custom: "section",
+      key: "show",
+      title: "Show",
+      schema: [
+        grid({ name: "show_animation", label: "Animation", selector: { boolean: {} } }, { name: "show_modes", label: "Modes (visual)", selector: { boolean: {} } }),
+        { name: "show_gas", label: "Gas counter", selector: { boolean: {} } },
+      ],
+    },
+    {
+      custom: "section",
+      key: "entities",
+      title: "Entities",
+      secondary: "Optional",
+      schema: [
+        { custom: "hint", text: "Gas boiler: map real entities only. Pump/flow/pressure/return/DHW not available unless you have real sensors. Modes are visual placeholders (no service calls)." },
+        {
+          type: "expandable",
+          name: "entities",
+          title: "Boiler / demand",
+          schema: [
+            { name: "boiler_switch", label: "Boiler relay/switch", selector: { entity: { domain: ["switch","input_boolean","binary_sensor"] } } },
+            { name: "demand", label: "Heating demand (any)", selector: { entity: { domain: ["binary_sensor","input_boolean","sensor"] } } },
+            { name: "blocked", label: "Manual block", selector: { entity: { domain: ["input_boolean","binary_sensor","switch"] } } },
+            { name: "manual_hold", label: "Manual hold", selector: { entity: { domain: ["input_boolean","binary_sensor","switch"] } } },
+            { name: "pump", label: "Pump/circulation (only if real)", selector: { entity: { domain: ["binary_sensor","switch","sensor"] } } },
+            { name: "runtime_today", label: "Runtime today (h)", selector: { entity: { domain: ["sensor","input_number"] } } },
+          ],
+        },
+        {
+          type: "expandable",
+          name: "entities",
+          title: "Temperatures",
+          schema: [
+            { name: "outside", label: "Outside temperature", selector: { entity: { domain: "sensor" } } },
+            { name: "indoor", label: "Indoor average temperature", selector: { entity: { domain: "sensor" } } },
+          ],
+        },
+        {
+          type: "expandable",
+          name: "entities",
+          title: "Gas counter",
+          schema: [
+            { name: "gas_m3_total", label: "Gas total (m³)", selector: { entity: { domain: "sensor" } } },
+            { name: "gas_kwh_total", label: "Gas total (kWh)", selector: { entity: { domain: "sensor" } } },
+            { name: "gas_m3_day", label: "Gas day (m³)", selector: { entity: { domain: "sensor" } } },
+            { name: "gas_kwh_day", label: "Gas day (kWh)", selector: { entity: { domain: "sensor" } } },
+            { name: "gas_cost_day", label: "Gas cost day (€)", selector: { entity: { domain: "sensor" } } },
+            { name: "gas_m3_month", label: "Gas month (m³)", selector: { entity: { domain: "sensor" } } },
+            { name: "gas_kwh_month", label: "Gas month (kWh)", selector: { entity: { domain: "sensor" } } },
+            { name: "gas_cost_month", label: "Gas cost month (€)", selector: { entity: { domain: "sensor" } } },
+          ],
+        },
+      ],
+    },
+    {
+      custom: "section",
+      key: "colors",
+      title: "Colours",
+      schema: [
+        grid({ name: "outside_color", label: "Outside", selector: { text: {} } }, { name: "heating_color", label: "Heating", selector: { text: {} } }),
+        grid({ name: "gas_color", label: "Gas", selector: { text: {} } }, { name: "idle_color", label: "Idle", selector: { text: {} } }),
       ],
     },
   ],
