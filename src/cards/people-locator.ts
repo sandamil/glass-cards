@@ -22,7 +22,8 @@ interface PeopleLocatorConfig extends BaseCardConfig {
   people: LocatorPerson[];
   title?: string;
   map_style?: string;
-  height?: number;
+  height?: number | string;
+  fullscreen?: boolean;
   zoom?: number;
   pitch?: number;
   max_age_minutes?: number;
@@ -52,6 +53,11 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
   private _markers = new globalThis.Map<string, Marker>();
   private _selected = 0;
   private _lastFocus = "";
+  private _pendingFocus = "";
+  private _onFocus = (e: Event) => {
+    const person = (e as CustomEvent<{ person?: string }>).detail?.person;
+    if (person) { this._pendingFocus = person; this._applyFocus(); }
+  };
 
   static getConfigElement() {
     return makeEditor(peopleLocatorSpec);
@@ -81,12 +87,25 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
   }
 
   protected override updated() {
+    const h = this._config?.height;
+    const full = !!this._config?.fullscreen || h === "100%";
+    this.style.height = full ? "var(--glass-locator-full-height, 80vh)" : "";
+    this.style.minHeight = full ? "min(300px, 80vh)" : "";
     this._ensureMap();
     this._syncMarkers();
+    this._applyFocus();
+  }
+
+  override connectedCallback() {
+    super.connectedCallback();
+    window.addEventListener("glass-locations-focus", this._onFocus);
+    const pending = (window as any).__glassLocationsFocus;
+    if (pending) { this._pendingFocus = pending; (window as any).__glassLocationsFocus = ""; }
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    window.removeEventListener("glass-locations-focus", this._onFocus);
     this._resizeObserver?.disconnect();
     this._resizeObserver = undefined;
     this._map?.remove();
@@ -186,9 +205,11 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
         container,
         style,
         center: this._initialCenter(),
-        zoom: Math.min(19, Math.max(2, this._config.zoom ?? 13)),
+        zoom: Math.min(19, Math.max(2, this._config.zoom ?? 5)),
         pitch: 0,
-        cooperativeGestures: true,
+        bearing: 0,
+        maxPitch: 75,
+        cooperativeGestures: false,
       });
       this._map.addControl(new NavigationControl({ showCompass: true, showZoom: false }), "top-right");
       this._map.on("load", () => {
@@ -197,8 +218,12 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
         this._mapError = "";
         this.requestUpdate();
         this._syncMarkers();
-        const first = this._people().find((person) => person.fresh && person.longitude !== undefined && person.latitude !== undefined);
-        if (first) this._focus(first, true);
+        const hadPending = !!this._pendingFocus;
+        this._applyFocus();
+        if (!hadPending) {
+          const first = this._people().find((person) => person.fresh && person.longitude !== undefined && person.latitude !== undefined);
+          if (first) this._focus(first, true);
+        }
       });
       this._map.on("error", (event) => {
         if (!this._mapReady && event.error?.message) {
@@ -216,30 +241,37 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
   private _addBuildings() {
     const map = this._map;
     if (!map || map.getLayer("glass-people-buildings")) return;
-    const layers = map.getStyle()?.layers ?? [];
-    const building = layers.find((layer) => (layer as any)["source-layer"] === "building");
-    if (!building || !(building as any).source) return;
-    const before = layers.find((layer) => layer.type === "symbol")?.id;
-    map.addLayer(
-      {
-        id: "glass-people-buildings",
-        type: "fill-extrusion",
-        source: (building as any).source,
-        "source-layer": (building as any)["source-layer"],
-        minzoom: 14,
-        filter: ["all", ["==", ["geometry-type"], "Polygon"], ["!=", ["get", "hide_3d"], true]],
-        paint: {
-          "fill-extrusion-color": "#aebbc7",
-          "fill-extrusion-opacity": 0.78,
-          "fill-extrusion-height": [
-            "interpolate", ["linear"], ["zoom"], 14, 0,
-            16, ["coalesce", ["get", "render_height"], ["get", "height"], 9],
-          ],
-          "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], ["get", "min_height"], 0],
-        },
-      } as any,
-      before,
-    );
+    try {
+      const layers = map.getStyle()?.layers ?? [];
+      const has3d = layers.some((layer) => layer.type === "fill-extrusion" && (layer as any)["source-layer"] === "building");
+      if (has3d) return;
+      const building = layers.find((layer) => (layer as any)["source-layer"] === "building" && (layer as any).source);
+      const source = building ? (building as any).source : Object.entries(map.getStyle()?.sources ?? {}).find(([, v]: any) => (v as any).type === "vector")?.[0];
+      if (!source) return;
+      const before = layers.find((layer) => layer.type === "symbol")?.id;
+      map.addLayer(
+        {
+          id: "glass-people-buildings",
+          type: "fill-extrusion",
+          source,
+          "source-layer": "building",
+          minzoom: 14,
+          filter: ["all", ["==", ["geometry-type"], "Polygon"], ["!=", ["get", "hide_3d"], true]],
+          paint: {
+            "fill-extrusion-color": "#aebbc7",
+            "fill-extrusion-opacity": 0.75,
+            "fill-extrusion-height": [
+              "interpolate", ["linear"], ["zoom"], 14, 0,
+              16, ["coalesce", ["get", "render_height"], ["get", "height"], 8],
+            ],
+            "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], ["get", "min_height"], 0],
+          },
+        } as any,
+        before,
+      );
+    } catch {
+      // keep map usable in 2D
+    }
   }
 
   private _markerElement(person: PersonView): HTMLButtonElement {
@@ -302,18 +334,33 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
     }
   }
 
+  private _applyFocus() {
+    if (!this._pendingFocus || !this._mapReady) return;
+    const people = this._people();
+    const idx = people.findIndex((p) => p.config.entity === this._pendingFocus);
+    if (idx >= 0) {
+      this._pendingFocus = "";
+      this._select(idx, true);
+    }
+  }
+
   private _focus(person: PersonView, animate = true) {
     if (!this._map || person.longitude === undefined || person.latitude === undefined) return;
     const key = person.config.entity;
     if (!animate && this._lastFocus === key) return;
     this._lastFocus = key;
+    this._map.resize();
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const targetZoom = Math.min(19, Math.max(16, this._config?.zoom ?? 17));
+    const targetPitch = Math.min(65, Math.max(0, this._config?.pitch ?? 55));
     this._map.flyTo({
       center: [person.longitude, person.latitude],
-      zoom: Math.min(19, Math.max(14, this._config?.zoom ?? 16)),
-      pitch: Math.min(70, Math.max(35, this._config?.pitch ?? 58)),
-      bearing: -18,
-      duration: animate ? 1500 : 850,
+      zoom: targetZoom,
+      pitch: reduced ? 0 : targetPitch,
+      bearing: reduced ? 0 : -18,
+      duration: reduced ? 0 : (animate ? 2200 : 1200),
       essential: true,
+      curve: 1.4,
     });
   }
 
@@ -354,13 +401,23 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
     </button>`;
   }
 
+  private _close() {
+    this.dispatchEvent(new CustomEvent("glass-sheet-close", { bubbles: true, composed: true, cancelable: true }));
+    if (location.hash === "#locations") history.replaceState(null, "", location.pathname + location.search);
+  }
+
   protected override render() {
     if (!this._config || !this._hass) return nothing;
     const people = this._people();
     if (this._selected >= people.length) this._selected = 0;
+    this._applyFocus();
+    const h = this._config.height;
+    const full = !!this._config.fullscreen || h === "100%";
+    const px = typeof h === "number" ? Math.max(300, h) : (typeof h === "string" && h.endsWith("px") ? h : null);
+    const heightStyle = full ? "height:100%;min-height:100%" : ` + "`--locator-height:${px ? (typeof px === "number" ? px + "px" : px) : "560px"}`" + `;
     return html`
       <style>${mapLibreCss}</style>
-      <section class="locator" style="--locator-height:${Math.max(300, this._config.height ?? 560)}px">
+      <section class="locator ${full ? "full" : ""}" style="${heightStyle}">
         <div class="map" role="application" aria-label=${tr("People location map")}></div>
         ${this._mapError ? html`<div class="map-error">${tr("Map could not be loaded")}: ${this._mapError}</div>` : nothing}
         <div class="carousel" aria-label=${tr("People")}>
@@ -368,7 +425,7 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
         </div>
         <button class="locator-close" type="button" aria-label=${tr("Close")} @click=${(event: Event) => {
           event.stopPropagation();
-          this.dispatchEvent(new CustomEvent("glass-sheet-close", { bubbles: true, composed: true }));
+          this._close();
         }}>✕</button>
       </section>
     `;
@@ -378,6 +435,9 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
     GlassElement.styles,
     css`
       :host { display:block; width:100%; max-width:100%; min-width:0; box-sizing:border-box; overflow:hidden; }
+      :host([data-location-map]) { height:100%; min-height:0; flex:1 1 0; }
+      :host([data-location-map]) .locator { height:100%; min-height:0; border-radius:0; box-shadow:none; }
+      .locator.full { height:100%; min-height:0; border-radius:0; box-shadow:none; }
       .locator {
         position:relative; display:block; width:100%; max-width:100%; min-width:0; box-sizing:border-box;
         height:var(--locator-height); min-height:300px; overflow:hidden;
