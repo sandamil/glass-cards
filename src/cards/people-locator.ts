@@ -475,11 +475,12 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
         box-sizing:border-box; flex:0 0 min(205px, 100%);
         width:min(205px, 100%); min-width:0; max-width:100%;
         display:flex; align-items:center; gap:10px;
-        padding:8px 12px; border:1px solid transparent; border-radius:15px; text-align:left;
-        color:inherit; background:rgba(255,255,255,.075); cursor:pointer; font:inherit;
-        transition:background .2s,border-color .2s,opacity .2s,transform .2s;
+        padding:6px 8px; border:1px solid transparent; border-radius:15px; text-align:left;
+        color:inherit; background:transparent; cursor:pointer; font:inherit;
+        text-shadow:0 1px 5px rgba(0,0,0,.42);
+        transition:opacity .2s,transform .2s;
       }
-      .person-card.active { background:rgba(255,255,255,.2); border-color:rgba(255,255,255,.4); }
+      .person-card.active { background:transparent; border-color:transparent; }
       .person-card.no-location { opacity:.58; }
       .person-card:active { transform:scale(.98); }
       .card-avatar { position:relative; width:42px; height:42px; flex:none; }
