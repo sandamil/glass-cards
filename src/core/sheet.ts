@@ -476,6 +476,14 @@ export class GlassSheet extends LitElement {
     }
     .sheet.pop.location-map .body > * { flex: 1 1 auto; min-height: 0; min-width: 0; }
     .sheet.pop.location-map .title { flex: none; }
+    /* On phones the people map is the popup itself: don't leave dock/scrim bands
+       around a sheet that is meant to transform into a full-screen map. */
+    .sheet.pop.location-map.narrow {
+      top: env(safe-area-inset-top) !important;
+      bottom: 0 !important;
+      width: 100vw;
+      border-radius: var(--sb-r, 30px) var(--sb-r, 30px) 0 0 !important;
+    }
     :host {
       font-family: var(--glass-font, var(--paper-font-body1_-_font-family, Roboto, system-ui, sans-serif));
     }
