@@ -6329,7 +6329,7 @@ export const gasBoilerSpec: EditorSpec = {
       key: "show",
       title: "Show",
       schema: [
-        grid({ name: "show_animation", label: "Animation", selector: { boolean: {} } }, { name: "show_modes", label: "Modes (visual)", selector: { boolean: {} } }),
+        grid({ name: "show_animation", label: "Animation", selector: { boolean: {} } }, { name: "show_modes", label: "Modes", selector: { boolean: {} } }),
         { name: "show_gas", label: "Gas counter", selector: { boolean: {} } },
       ],
     },
@@ -6339,7 +6339,20 @@ export const gasBoilerSpec: EditorSpec = {
       title: "Entities",
       secondary: "Optional",
       schema: [
-        { custom: "hint", text: "Gas boiler: map real entities only. Pump/flow/pressure/return/DHW not available unless you have real sensors. Modes are visual placeholders (no service calls)." },
+        { custom: "hint", text: "Gas boiler: map real entities only. Pump/flow/pressure/return/DHW not available unless you have real sensors." },
+        {
+          type: "expandable",
+          name: "entities",
+          title: "Modes / settings",
+          schema: [
+            { name: "mode", label: "Mode", selector: { entity: { domain: ["input_select","select"] } } },
+            { name: "mode_duration", label: "Mode duration", selector: { entity: { domain: ["input_select","select"] } } },
+            { name: "mode_timer_remaining", label: "Time remaining", selector: { entity: { domain: ["timer","sensor"] } } },
+            { name: "temp_eco", label: "ECO temperature", selector: { entity: { domain: ["input_number","number"] } } },
+            { name: "temp_confort", label: "CONFORT temperature", selector: { entity: { domain: ["input_number","number"] } } },
+            { name: "temp_boost", label: "BOOST temperature", selector: { entity: { domain: ["input_number","number"] } } },
+          ],
+        },
         {
           type: "expandable",
           name: "entities",
