@@ -88,8 +88,11 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
   protected override updated() {
     const h = this._config?.height;
     const full = !!this._config?.fullscreen || h === "100%";
-    this.style.height = full ? "var(--glass-locator-full-height, 80vh)" : "";
-    this.style.minHeight = full ? "min(300px, 80vh)" : "";
+    // The #locations popup owns the available height. Do not cap its host at 80vh:
+    // that leaves an exposed strip of the sheet below the full-bleed map.
+    const locationMap = this.hasAttribute("data-location-map");
+    this.style.height = locationMap ? "100%" : (full ? "var(--glass-locator-full-height, 80vh)" : "");
+    this.style.minHeight = locationMap ? "0" : (full ? "min(300px, 80vh)" : "");
     this._ensureMap();
     this._syncMarkers();
     this._applyFocus();
