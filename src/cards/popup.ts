@@ -129,10 +129,21 @@ const hashOf = (h: string | undefined) => (h ? `#${String(h).replace(/^#/, "")}`
  * pop-up, a card with `height: 100%` taking what the others leave (not on a phone: there its cards run
  * as long as they are and the pop-up scrolls). Glass Studio draws its preview with it.
  */
-export function popupBody(c: PopupConfig, hass: HomeAssistant | undefined, o: { mode?: Mode; fill?: boolean; reuse?: ChildEl[]; liftHead?: boolean }) {
+export function popupBody(c: PopupConfig, hass: HomeAssistant | undefined, o: { mode?: Mode; fill?: boolean; reuse?: ChildEl[]; liftHead?: boolean; locationMap?: boolean }) {
   // liftHead (header_sticky): its header card – on top, or the first in a panel on top – taken out, to stand
   // above the scrolling cards (the window's `head`): they scroll away under it, never over its ×
-  let cards = c.cards ?? [];
+  // The #locations popup has its own people carousel inside glass-people-locator.
+  // Remove legacy glass-people cards from this popup only, otherwise the same people
+  // remain rendered in the scrolling column below the full-screen map.
+  const withoutLegacyPeople = (items: BaseCardConfig[]): BaseCardConfig[] => items
+    .filter((item) => item.type !== "custom:glass-people")
+    .map((item) => {
+      const nested = (item as BaseCardConfig & { cards?: BaseCardConfig[] }).cards;
+      return Array.isArray(nested)
+        ? { ...item, cards: withoutLegacyPeople(nested) }
+        : item;
+    });
+  let cards = o.locationMap ? withoutLegacyPeople(c.cards ?? []) : (c.cards ?? []);
   let head: ChildEl[] = [];
   if (o.liftHead && c.header_sticky !== false) {
     const first = cards[0] as { type?: string; cards?: BaseCardConfig[] } | undefined;
@@ -172,12 +183,14 @@ export function popupBody(c: PopupConfig, hass: HomeAssistant | undefined, o: { 
   // header_sticky (default): its header card – on top or in a panel – stays at the window's top, its × always
   // at hand, while the cards scroll under it
   if (c.header_sticky !== false) box.style.setProperty("--glass-popup-header-pos", "sticky");
-  if (o.fill) {
+  if (o.fill || o.locationMap) {
     box.style.height = "100%";
     box.style.boxSizing = "border-box";
+    if (o.locationMap) { box.style.gap = "0"; box.style.minHeight = "0"; box.style.flex = "1 1 0"; }
     for (const el of els) {
       const h = (cardSource.get(el) as { height?: unknown } | undefined)?.height;
-      if (String(h ?? "").trim() === "100%") el.style.cssText += ";flex:1 1 0;min-height:0";
+      if (o.locationMap || String(h ?? "").trim() === "100%") el.style.cssText += ";flex:1 1 0;min-height:0;height:100%";
+      if (o.locationMap && el.tagName?.toLowerCase() === "glass-people-locator") el.setAttribute("data-location-map", "");
       // the others are never lower than what is in them: longer than the pop-up, they scroll in it (a panel's last rows were cut)
       else el.style.minHeight = "max-content";
     }
@@ -349,7 +362,8 @@ class GlassPopup extends GlassElement<PopupConfig> {
     const within = this._overlay();
     // pages: the one its address names (the first otherwise)
     this._page = at > 0 ? at : 0;
-    const { box, els, head } = popupBody(this._pageConfig(), this._hass, { mode: settings.mode, fill: (c.fit === "dashboard" || c.fit === "screen") && settings.mode !== "mobile" && !!within, liftHead: true });
+    const locationMap = c.hash === "#locations";
+    const { box, els, head } = popupBody(this._pageConfig(), this._hass, { mode: settings.mode, fill: (c.fit === "dashboard" || c.fit === "screen") && settings.mode !== "mobile" && !!within, liftHead: true, locationMap });
     this._els = [...head, ...els];
     this._box = box;
     // its header card above the scrolling cards (header_sticky)
@@ -360,12 +374,16 @@ class GlassPopup extends GlassElement<PopupConfig> {
     (headBox as HTMLElement & { glassPopup?: object }).glassPopup = this;
     (box as HTMLElement & { glassPopup?: object }).glassPopup = this;
     this._headBox = head.length ? headBox : undefined;
+    const locOrigin = locationMap ? ((window as any).__glassLocationsOrigin as { x: number; y: number; w: number; h: number; r?: string; entity?: string } | null | undefined) : undefined;
+    if (locationMap) (window as any).__glassLocationsOrigin = null;
     this._sheet = openSheet({
       popup: true,
+      locationMap,
+      originRect: locOrigin || undefined,
       title: c.name ?? "",
       icon: c.icon,
-      header: c.header,
-      closeButton: c.close_button,
+      header: decodeURIComponent(location.hash) === "#locations" ? false : c.header,
+      closeButton: decodeURIComponent(location.hash) === "#locations" ? false : c.close_button,
       headerSticky: c.header_sticky,
       width: len(c.width),
       top: len(c.top),
