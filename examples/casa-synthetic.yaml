@@ -1,0 +1,146 @@
+# Synthetic home example (GC-003) - generic IDs only, no real installation data.
+# Purpose: reference layout adapted to common HA domains (climate/camera/energy/media/people/calendar/alarm).
+# Requires: Glass Cards. Optional cards used in popups: apexcharts-card (charts) and WebRTC Camera (camera live).
+title: Glass demo - synthetic home
+views:
+  - title: Home
+    path: home
+    type: panel
+    cards:
+      - type: custom:glass-dashboard
+        preset: sidebar
+        look: liquid
+        wallpaper: glass:hills-day
+        dark:
+          wallpaper: glass:hills-night-blue-soft
+        left_width: minmax(320px, 0.34fr)
+        left:
+          - type: custom:glass-panel
+            padding: 24px
+            gap: 18
+            cards:
+              - type: custom:glass-date-header
+                align: start
+                styles:
+                  date_size: 15px
+                  date_line_size: 13px
+              - type: custom:glass-clock-weather
+                weather: weather.home
+                forecast_type: hourly
+                forecast_rows: 5
+                clock_align: center
+                temperature_entity: sensor.outdoor_temperature
+              - type: custom:glass-status-bar
+                items:
+                  - entity: alarm_control_panel.home_alarm
+                    icon: mdi:shield-home
+                    text: Alarm {state}
+                    visible:
+                      state_not:
+                        - unavailable
+                        - unknown
+                  - entity: sensor.house_power
+                    icon: mdi:flash
+                    text: "{value} W"
+                    precision: 0
+                  - entity: sensor.battery_soc
+                    icon: mdi:battery
+                    text: Battery {value}%
+                    precision: 0
+                  - entity: binary_sensor.front_door
+                    icon: mdi:door
+                    text: Front door
+                    visible:
+                      state: "on"
+                pack: true
+                wrap: true
+              - type: custom:glass-calendar
+                calendars:
+                  - entity: calendar.family
+                    color: blue
+                  - entity: calendar.home
+                    color: orange
+                days: 14
+                max_events: 6
+                hide_empty: true
+              - type: custom:glass-people
+                people:
+                  - entity: person.alex
+                    battery: sensor.alex_phone_battery
+                  - entity: person.sam
+                    battery: sensor.sam_phone_battery
+        main:
+          - type: custom:glass-panel
+            layout: column
+            gap: 14
+            padding: 16
+            cards:
+              - type: custom:glass-panel
+                layout: grid
+                columns: 3
+                gap: 14
+                cards:
+                  - type: custom:glass-room-card
+                    name: Living room
+                    icon: mdi:sofa
+                    entities:
+                      - entity: light.living_room
+                      - entity: media_player.living_room_tv
+                      - entity: climate.living_room
+                  - type: custom:glass-room-card
+                    name: Kitchen
+                    icon: mdi:silverware-fork-knife
+                    entities:
+                      - entity: light.kitchen
+                      - entity: media_player.kitchen_speaker
+                      - entity: sensor.kitchen_temperature
+                  - type: custom:glass-room-card
+                    name: Bedroom
+                    icon: mdi:bed-queen
+                    entities:
+                      - entity: light.bedroom
+                      - entity: climate.bedroom
+                  - type: custom:glass-room-card
+                    name: Office
+                    icon: mdi:desk
+                    entities:
+                      - entity: light.office
+                      - entity: switch.office_outlet
+                  - type: custom:glass-room-card
+                    name: Entrance
+                    icon: mdi:door
+                    entities:
+                      - entity: light.entrance
+                      - entity: binary_sensor.front_door
+                      - entity: camera.entrance
+                  - type: custom:glass-room-card
+                    name: Garage
+                    icon: mdi:garage
+                    entities:
+                      - entity: light.garage
+                      - entity: cover.garage_door
+              - type: custom:glass-panel
+                layout: grid
+                columns: 4
+                gap: 14
+                cards:
+                  - type: custom:glass-tile
+                    entity: switch.main_outlet
+                    name: Main outlet
+                    icon: mdi:power-plug
+                  - type: custom:glass-tile
+                    entity: sensor.house_energy_today
+                    name: Energy today
+                    icon: mdi:lightning-bolt
+                  - type: custom:glass-tile
+                    entity: vacuum.home_robot
+                    name: Vacuum
+                    icon: mdi:robot-vacuum
+                  - type: custom:glass-tile
+                    entity: alarm_control_panel.home_alarm
+                    name: Alarm
+                    icon: mdi:shield-home
+        overlay_source:
+          dashboard: glass-demo-synthetic-popups
+          view: tablet
+          nav: false

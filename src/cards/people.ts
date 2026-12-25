@@ -142,6 +142,7 @@ class GlassPeople extends GlassElement<PeopleConfig> {
 
     return html`<div
       class="person control glass ${round ? "round" : ""}"
+      data-entity=${p.entity}
       role="button"
       title=${tip}
       tabindex="0"
