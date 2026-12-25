@@ -381,9 +381,10 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
   static override styles = [
     GlassElement.styles,
     css`
-      :host { display:block; min-width:0; }
+      :host { display:block; width:100%; max-width:100%; min-width:0; box-sizing:border-box; overflow:hidden; }
       .locator {
-        position:relative; height:var(--locator-height); min-height:300px; overflow:hidden;
+        position:relative; display:block; width:100%; max-width:100%; min-width:0; box-sizing:border-box;
+        height:var(--locator-height); min-height:300px; overflow:hidden;
         border-radius:26px; isolation:isolate; background:#d8e0e4; color:#15202a;
         box-shadow:0 12px 34px rgba(0,0,0,.16);
       }
@@ -409,18 +410,18 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
       }
       .carousel {
         position:absolute; z-index:4; left:14px; right:14px; bottom:14px;
-        box-sizing:border-box; width:auto; min-width:0; max-width:100%;
-        display:flex; gap:9px; overflow-x:auto; overflow-y:hidden; padding:10px;
-        overscroll-behavior-x:contain;
-        border:1px solid rgba(255,255,255,.28); border-radius:22px;
-        background:rgba(20,34,43,.66); color:#fff;
-        -webkit-backdrop-filter:blur(24px) saturate(1.4); backdrop-filter:blur(24px) saturate(1.4);
-        box-shadow:0 12px 30px rgba(0,0,0,.22); scrollbar-width:none;
+        box-sizing:border-box; width:auto; min-width:0; max-width:calc(100% - 16px);
+        display:flex; gap:9px; overflow-x:auto; overflow-y:hidden; padding:8px 0;
+        overscroll-behavior-x:contain; touch-action:pan-x;
+        border:0; border-radius:0;
+        background:transparent; color:#fff;
+        -webkit-backdrop-filter:none; backdrop-filter:none;
+        box-shadow:none; scrollbar-width:none;
       }
       .carousel::-webkit-scrollbar { display:none; }
       .person-card {
-        box-sizing:border-box; flex:0 0 min(205px, calc(100vw - 76px));
-        width:min(205px, calc(100vw - 76px)); min-width:0; max-width:100%;
+        box-sizing:border-box; flex:0 0 min(205px, 100%);
+        width:min(205px, 100%); min-width:0; max-width:100%;
         display:flex; align-items:center; gap:10px;
         padding:8px 12px; border:1px solid transparent; border-radius:15px; text-align:left;
         color:inherit; background:rgba(255,255,255,.075); cursor:pointer; font:inherit;
@@ -473,10 +474,10 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
         .locator { border-radius:20px; }
         .topbar { top:10px; left:10px; right:10px; min-height:58px; }
         .heading strong { font-size:18px; }
-        .carousel { left:8px; right:8px; bottom:8px; gap:7px; padding:8px; }
+        .carousel { left:8px; right:8px; bottom:8px; max-width:calc(100% - 16px); gap:7px; padding:8px 0; }
         .person-card {
-          flex-basis:min(190px, calc(100vw - 56px));
-          width:min(190px, calc(100vw - 56px)); min-width:0; padding:7px 9px;
+          flex-basis:min(190px, 100%);
+          width:min(190px, 100%); min-width:0; padding:7px 9px;
         }
       }
       @media(prefers-reduced-motion:reduce) {
