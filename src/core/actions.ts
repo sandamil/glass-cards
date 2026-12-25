@@ -52,6 +52,41 @@ export function runAction(host: HTMLElement, hass: HomeAssistant | undefined, ta
     if (id) window.dispatchEvent(new CustomEvent("glass-open-sidebar", { detail: { id } }));
     return;
   }
+  if (action!.action === "open-locations") {
+    const person = target.entity || (action as { person?: string }).person;
+    const hash = (action as { hash?: string }).hash || "#locations";
+    (window as any).__glassLocationsFocus = person || "";
+    try {
+      const sr = host.shadowRoot;
+      const el = sr?.querySelector(`[data-entity="${CSS.escape(person || "")}"]`) as HTMLElement | null;
+      if (el) {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        (window as any).__glassLocationsOrigin = { x: r.left, y: r.top, w: r.width, h: r.height, r: cs.borderRadius || "999px", entity: person || "" };
+        (window as any).__glassLocationsOriginEl = el;
+        if (!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+          try {
+            el.animate([
+              { transform: "scale(1)", offset: 0 },
+              { transform: "scale(0.82)", offset: 0.28 },
+              { transform: "scale(1.12)", offset: 0.62 },
+              { transform: "scale(1)", offset: 1 },
+            ], { duration: 420, easing: "cubic-bezier(.22,1.2,.36,1)" });
+          } catch {}
+        }
+      } else {
+        (window as any).__glassLocationsOrigin = null;
+        (window as any).__glassLocationsOriginEl = null;
+      }
+    } catch {
+      (window as any).__glassLocationsOrigin = null;
+      (window as any).__glassLocationsOriginEl = null;
+    }
+    window.dispatchEvent(new CustomEvent("glass-locations-focus", { detail: { person } }));
+    if (location.hash === hash) history.replaceState(null, "", location.pathname + location.search);
+    requestAnimationFrame(() => { location.hash = hash; });
+    return;
+  }
   if (action!.action === "menu") {
     if (hass) openMenu(host, hass, action!, target.entity, anchor);
     return;
