@@ -4,8 +4,7 @@ import mapLibreCss from "maplibre-gl/dist/maplibre-gl.css?inline";
 import { GlassElement } from "../core/glass-element";
 import type { BaseCardConfig, HassEntity, HomeAssistant } from "../core/types";
 import { registerCard } from "../core/registry";
-import { makeEditor } from "../editor/editor";
-import { peopleLocatorSpec } from "../editor/specs";
+import { cardEditor } from "../editor/lazy";
 import { tr } from "../i18n";
 
 const DEFAULT_STYLE = "https://tiles.openfreemap.org/styles/liberty";
@@ -60,7 +59,7 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
   };
 
   static getConfigElement() {
-    return makeEditor(peopleLocatorSpec);
+    return cardEditor("peopleLocatorSpec");
   }
 
   static getStubConfig(hass: HomeAssistant) {
