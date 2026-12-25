@@ -363,17 +363,14 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
       <style>${mapLibreCss}</style>
       <section class="locator" style="--locator-height:${Math.max(300, this._config.height ?? 560)}px">
         <div class="map" role="application" aria-label=${tr("People location map")}></div>
-        <header class="topbar">
-          <div class="heading">
-            <span class="eyebrow">${tr("LIVE LOCATIONS")}</span>
-            <strong>${title}</strong>
-          </div>
-          <span class="count">${people.length} ${tr("people")}</span>
-        </header>
         ${this._mapError ? html`<div class="map-error">${tr("Map could not be loaded")}: ${this._mapError}</div>` : nothing}
         <div class="carousel" aria-label=${tr("People")}>
           ${people.map((person, index) => this._personCard(person, index))}
         </div>
+        <button class="locator-close" type="button" aria-label=${tr("Close")} @click=${(event: Event) => {
+          event.stopPropagation();
+          this.dispatchEvent(new CustomEvent("glass-sheet-close", { bubbles: true, composed: true }));
+        }}>✕</button>
       </section>
     `;
   }
@@ -393,23 +390,15 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
         content:""; position:absolute; inset:0; pointer-events:none; z-index:1;
         background:linear-gradient(180deg,rgba(13,35,38,.22),transparent 25%,transparent 62%,rgba(5,19,29,.18));
       }
-      .topbar {
-        position:absolute; z-index:3; top:14px; left:14px; right:14px; min-height:66px;
-        display:flex; align-items:center; justify-content:space-between; padding:10px 16px;
-        border:1px solid rgba(255,255,255,.32); border-radius:20px;
-        background:rgba(222,239,231,.72); color:#173b35;
-        -webkit-backdrop-filter:blur(22px) saturate(1.35); backdrop-filter:blur(22px) saturate(1.35);
-        box-shadow:0 8px 26px rgba(0,0,0,.12),inset 0 1px rgba(255,255,255,.55);
+      .locator-close {
+        position:absolute; z-index:6; top:14px; right:14px; width:42px; height:42px;
+        display:grid; place-items:center; padding:0; border:0; border-radius:50%;
+        color:#fff; background:transparent; box-shadow:none; cursor:pointer;
+        font:600 22px/1 system-ui; -webkit-tap-highlight-color:transparent;
       }
-      .heading { display:flex; flex-direction:column; gap:2px; }
-      .eyebrow { font-size:9px; font-weight:800; letter-spacing:.16em; opacity:.65; }
-      .heading strong { font-size:20px; line-height:1.15; font-weight:750; letter-spacing:-.03em; }
-      .count {
-        padding:7px 11px; border-radius:999px; background:rgba(255,255,255,.42);
-        font-size:11px; font-weight:700; white-space:nowrap;
-      }
+      .locator-close:active { background:rgba(255,255,255,.16); }
       .carousel {
-        position:absolute; z-index:4; left:14px; right:14px; bottom:14px;
+        position:absolute; z-index:4; left:14px; right:64px; top:14px; bottom:auto;
         box-sizing:border-box; width:auto; min-width:0; max-width:calc(100% - 16px);
         display:flex; gap:9px; overflow-x:auto; overflow-y:hidden; padding:8px 0;
         overscroll-behavior-x:contain; touch-action:pan-x;
@@ -472,9 +461,8 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
       .maplibregl-ctrl-group { border-radius:13px!important; overflow:hidden; box-shadow:0 4px 16px rgba(0,0,0,.18)!important; }
       @media(max-width:600px) {
         .locator { border-radius:20px; }
-        .topbar { top:10px; left:10px; right:10px; min-height:58px; }
-        .heading strong { font-size:18px; }
-        .carousel { left:8px; right:8px; bottom:8px; max-width:calc(100% - 16px); gap:7px; padding:8px 0; }
+        .locator-close { top:10px; right:10px; width:40px; height:40px; }
+        .carousel { left:8px; right:56px; top:10px; bottom:auto; max-width:calc(100% - 64px); gap:7px; padding:8px 0; }
         .person-card {
           flex-basis:min(190px, 100%);
           width:min(190px, 100%); min-width:0; padding:7px 9px;
