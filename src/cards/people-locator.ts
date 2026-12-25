@@ -414,7 +414,7 @@ class GlassPeopleLocator extends GlassElement<PeopleLocatorConfig> {
     const h = this._config.height;
     const full = !!this._config.fullscreen || h === "100%";
     const px = typeof h === "number" ? Math.max(300, h) : (typeof h === "string" && h.endsWith("px") ? h : null);
-    const heightStyle = full ? "height:100%;min-height:100%" : ` + "`--locator-height:${px ? (typeof px === "number" ? px + "px" : px) : "560px"}`" + `;
+    const heightStyle = full ? "height:100%;min-height:100%" : `--locator-height:${px ?? "560px"}`;
     return html`
       <style>${mapLibreCss}</style>
       <section class="locator ${full ? "full" : ""}" style="${heightStyle}">
