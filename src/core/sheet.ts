@@ -7,6 +7,7 @@ import { GLASS_DEFAULTS, wallpaperElement } from "./liquid-gl";
 import type { GlassMode } from "./types";
 import { tintRgb } from "./card-sidebar";
 import { coverPage } from "./under-pause";
+import { reducedMotion } from "./motion";
 
 /**
  * A modal over the dashboard: on a phone a sheet from the bottom edge, on a tablet or a
@@ -22,6 +23,7 @@ import { coverPage } from "./under-pause";
  * .field (a text box or a list), .list / .opt (choices), .primary, .secondary, .danger.
  */
 export interface SheetOptions {
+  locationMap?: boolean;
   title?: string;
   /** an icon by the title (a side panel's) */
   icon?: string;
@@ -97,6 +99,7 @@ export interface SheetOptions {
   fit?: boolean;
   /** within a dashboard: the whole screen, over its docks too (a full-screen pop-up: a camera, a keypad, an alarm) */
   cover?: boolean;
+  originRect?: { x: number; y: number; w: number; h: number; r?: string; entity?: string };
 }
 
 /** The card's look the materials and texts draw from: copied onto the modal, which lives outside the card. */
@@ -118,6 +121,7 @@ export class GlassSheet extends LitElement {
   opts!: SheetOptions;
   /** a pop-up opened in place of another: its scrim already there (no dimming out and in again) */
   swap = false;
+  private _originRect?: { x: number; y: number; w: number; h: number; r?: string; entity?: string };
 
   /** the WebGL glass (liquid, dark-liquid) and the light glass, as on a card */
   private _liquid = new LiquidController(this, ".sheet.surface");
@@ -244,6 +248,7 @@ export class GlassSheet extends LitElement {
   }
 
   protected override firstUpdated() {
+    this._originRect = this.opts.originRect;
     // the glass drawn where the window comes to rest (it slides / grows in)
     // the WebGL glass drawn once more where it came to rest (its size may have settled meanwhile)
     this.renderRoot.querySelector(".sheet")?.addEventListener("transitionend", () => (this._liquid.refresh(), this._parts.refresh()));
@@ -267,6 +272,7 @@ export class GlassSheet extends LitElement {
       this._open = true;
       this._push(true);
       this._armAutoClose();
+      if (this._originRect && !reducedMotion()) this._animateOrigin(true);
     };
     // in place of another pop-up: on its way in from the next frame (no empty moment between them)
     if (this.swap) requestAnimationFrame(go);
@@ -296,15 +302,93 @@ export class GlassSheet extends LitElement {
     this._closing = true;
     if (this._open) this._push(false);
     clearTimeout(this._autoTimer);
-    this._open = false;
+    const origin = this._originRect;
+    const canAnimate = !now && !!origin && !reducedMotion();
     this.opts.onClose?.();
     if (this.opts.popup && ![...openSheets].some((s) => s !== this && s.opts.popup && s._open)) lockPage(false);
-    if (now) {
+    if (!canAnimate) {
+      this._open = false;
       this.remove();
       openSheets.delete(this);
       return;
     }
-    setTimeout(() => (this.remove(), openSheets.delete(this)), 240);
+    this._animateOrigin(false, origin).finally(() => {
+      this._open = false;
+      this.remove();
+      openSheets.delete(this);
+    });
+  }
+
+  private async _animateOrigin(open: boolean, origin?: { x: number; y: number; w: number; h: number; r?: string; entity?: string }) {
+    let o = origin || this._originRect;
+    if (!o || reducedMotion()) return;
+    await this.updateComplete;
+    const sheet = this.renderRoot.querySelector<HTMLElement>(".sheet");
+    if (!sheet) return;
+    const prevTransition = sheet.style.transition;
+    sheet.style.transition = "none";
+    if (open) {
+      sheet.style.transform = "";
+      sheet.style.opacity = "";
+      sheet.getBoundingClientRect();
+    } else {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      const src = (window as any).__glassLocationsOriginEl as HTMLElement | null | undefined;
+      if (src?.isConnected) {
+        const rr = src.getBoundingClientRect();
+        if (rr.width > 0 && rr.height > 0) {
+          const cs = getComputedStyle(src);
+          o = { x: rr.left, y: rr.top, w: rr.width, h: rr.height, r: cs.borderRadius || o.r, entity: o.entity };
+        }
+      }
+    }
+    if (!o) { sheet.style.transition = prevTransition; return; }
+    const dst = sheet.getBoundingClientRect();
+    if (!dst.width || !dst.height || o.x + o.w < 0 || o.y + o.h < 0 || o.x > innerWidth || o.y > innerHeight) {
+      sheet.style.transition = prevTransition;
+      return;
+    }
+    const sx = Math.max(0.08, o.w / dst.width);
+    const sy = Math.max(0.08, o.h / dst.height);
+    const dx = (o.x + o.w / 2) - (dst.left + dst.width / 2);
+    const dy = (o.y + o.h / 2) - (dst.top + dst.height / 2);
+    const computed = getComputedStyle(sheet);
+    const base = !computed.transform || computed.transform === "none" ? "" : computed.transform;
+    const prefix = base ? `${base} ` : "";
+    const from = { transform: `${prefix}translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, borderRadius: o.r || "999px", opacity: 0.42 };
+    const to = { transform: base || "none", borderRadius: computed.borderRadius || "", opacity: 1 };
+    const toClose = { transform: `${prefix}translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, borderRadius: o.r || "999px", opacity: 0.35 };
+    try {
+      sheet.style.transformOrigin = "center center";
+      const animation = sheet.animate(open ? [from, to] : [to, toClose], {
+        duration: open ? 380 : 280,
+        easing: open ? "cubic-bezier(.2,.8,.2,1)" : "cubic-bezier(.4,0,.7,.2)",
+        fill: "both",
+      });
+      await animation.finished.catch(() => undefined);
+      animation.cancel();
+      if (!open) {
+        const src = (window as any).__glassLocationsOriginEl as HTMLElement | null | undefined;
+        if (src?.isConnected && !reducedMotion()) {
+          try {
+            src.animate([
+              { transform: "scale(1)", offset: 0 },
+              { transform: "scale(1.12)", offset: 0.35 },
+              { transform: "scale(.96)", offset: .68 },
+              { transform: "scale(1)", offset: 1 },
+            ], { duration: 320, easing: "cubic-bezier(.22,1.2,.36,1)" });
+          } catch {}
+        }
+        (window as any).__glassLocationsOriginEl = null;
+      }
+    } catch {
+      // animation is optional; closing still completes
+    } finally {
+      sheet.style.transition = prevTransition;
+      sheet.style.transformOrigin = "";
+      sheet.style.opacity = "";
+      sheet.style.transform = "";
+    }
   }
 
   /** a phone's docks' edges, measured once it opens (dockEdges) */
@@ -338,7 +422,7 @@ export class GlassSheet extends LitElement {
     const ta = pt ? pt.a : 0.35;
     const tintStyle = tint ? `--glass-panel-tint:${tint};--glass-panel-tint-a:${ta};--sheet-tint:rgba(${tint}, ${pt ? ta : 0.3});` : "";
     const sheet = html`<div
-        class="sheet ${pop ? `pop${narrow ? " narrow" : ""}` : phone ? "phone" : side ? `side${o.left ? " left" : ""}${full ? " full" : ""}${auto ? ` auto at-${o.position ?? "center"}` : ""}` : "dialog"} ${this._open ? "open" : ""} ${g ? `surface glass-${g}` : day ? "light" : ""} ${tint ? "tinted" : ""}"
+        class="sheet ${o.locationMap ? "location-map" : ""} ${pop ? `pop${narrow ? " narrow" : ""}` : phone ? "phone" : side ? `side${o.left ? " left" : ""}${full ? " full" : ""}${auto ? ` auto at-${o.position ?? "center"}` : ""}` : "dialog"} ${this._open ? "open" : ""} ${g ? `surface glass-${g}` : day ? "light" : ""} ${tint ? "tinted" : ""}"
         style="${this._look()};${o.accent ? `--accent:${o.accent};` : ""}${tintStyle}${geo}"
         tabindex="-1"
         autofocus
@@ -370,6 +454,27 @@ export class GlassSheet extends LitElement {
     tokens,
     surface,
     css`
+    .sheet.pop.location-map {
+      padding: 0 !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      background: #d8e0e4 !important;
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+      overflow: hidden;
+      border-radius: var(--sb-r, 30px) var(--sb-r, 30px) 0 0 !important;
+    }
+    .sheet.pop.location-map .body {
+      margin: 0 !important;
+      padding: 0 !important;
+      flex: 1 1 0;
+      min-height: 0;
+      overflow: hidden;
+      display: flex;
+      gap: 0;
+    }
+    .sheet.pop.location-map .body > * { flex: 1 1 auto; min-height: 0; min-width: 0; }
+    .sheet.pop.location-map .title { flex: none; }
     :host {
       font-family: var(--glass-font, var(--paper-font-body1_-_font-family, Roboto, system-ui, sans-serif));
     }
